@@ -1082,7 +1082,8 @@ Popup {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottomMargin: 12
             visible: nativePlaying && !session.controlsVisible
-                && (NovaStreamPreferences.shortcutHint || session.controllerHint.length > 0)
+                && (session.controllerHint.length > 0
+                    || (nativePreview.players.length > 0 && NovaStreamPreferences.shortcutHint))
             width: Math.min(parent.width - 24, (notice.visible ? notice.implicitWidth : shortcut.implicitWidth) + 24)
             height: (notice.visible ? notice.implicitHeight : shortcut.implicitHeight) + 16
             color: NovaTheme.alpha(NovaTheme.window, 0.8); radius: 8
