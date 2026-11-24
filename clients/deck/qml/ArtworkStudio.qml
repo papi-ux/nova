@@ -234,7 +234,6 @@ Popup {
                 }
                 Copy { Layout.fillWidth: true; visible: studio.resetConfirm; text: "Custom images will be cleared." }
                 Copy { Layout.fillWidth: true; text: choosing ? "Match: " + ((studioState.candidate || {}).title || "") : (studio.items[studio.current] || {}).title || "Search, choose a game match, then select images." }
-                Copy { Layout.fillWidth: true; color: NovaTheme.secondary; text: "Apply saves your choices to this PC." }
                 Copy { Layout.fillWidth: true; text: studioState.copy || ""; color: studioState.uncertain ? NovaTheme.warning : NovaTheme.secondary }
             }
         }
