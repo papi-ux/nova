@@ -7,6 +7,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSemaphore>
 #include <atomic>
 #include <cstdlib>
 #include <iostream>
@@ -251,6 +252,8 @@ void liveTuningSaves() {
     for (int scenario = 0; scenario < 19; ++scenario) {
         std::atomic<int> reads{0}, writes{0};
         const bool initial = scenario == 1;
+        const bool readOnly = scenario == 12 || scenario == 13;
+        QSemaphore allowSavePreflight;
         std::atomic<bool> saved{initial}, ended{false}, entered{false}, identityValid{true};
         DeckHostTelemetry sample = parse(envelope());
         sample.hostTuningAllowed = true;
@@ -262,7 +265,13 @@ void liveTuningSaves() {
         if (scenario == 14) sample.live->supported = false; // The saved preference is independent of runtime support.
         DeckHudHostObserver observer([&]() -> std::optional<DeckHudHostTarget> {
             return DeckHudHostTarget{[&](const std::function<bool()>& stop) {
-                const int call = ++reads; auto next = sample;
+                const int call = ++reads;
+                // Keep the first save pending for the duplicate click. A refused preflight can
+                // otherwise finish and make a newly reviewed request eligible before that click.
+                if (call == 2 && !readOnly) {
+                    require(allowSavePreflight.tryAcquire(1, 2000), "duplicate click check did not release the preflight");
+                }
+                auto next = sample;
                 if (next.live) {
                     next.live->sequence = call; next.live->enabled = saved;
                     next.live->state = saved ? "stable" : "off";
@@ -298,7 +307,7 @@ void liveTuningSaves() {
                 return DeckPolarisResult<bool>{DeckPolarisRequestStatus::Ok, 200, {}, true};
             }};
         }, context, {1000, 2000, 2000}, [&] { return ended.load(); });
-        if (scenario == 12 || scenario == 13) {
+        if (readOnly) {
             until([&] { return reads >= 1; }); QThread::msleep(20);
             require(!observer.setLiveTuningEnabled(true) && writes == 0, "legacy or foreign session allowed mutation");
             continue;
@@ -306,7 +315,9 @@ void liveTuningSaves() {
         until([&] { return observer.snapshot().value("canTune").toBool(); });
         require(!observer.setLiveTuningEnabled(initial), "unchanged preference sent mutation");
         require(observer.setLiveTuningEnabled(!initial), "valid operator decision rejected");
+        require(observer.snapshot().value("tuningBusy").toBool(), "first save was not pending for the duplicate click");
         require(!observer.setLiveTuningEnabled(!initial), "double click queued a second save");
+        allowSavePreflight.release();
         if (scenario == 10 || scenario == 11) {
             until([&] { return entered.load(); }); ended = true;
             until([&] { return !observer.snapshot().value("tuningBusy").toBool(); });
