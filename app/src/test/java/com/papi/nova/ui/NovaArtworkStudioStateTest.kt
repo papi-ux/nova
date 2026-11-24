@@ -14,6 +14,29 @@ class NovaArtworkStudioStateTest {
     private val portalTwo = candidate("456", "Portal 2")
 
     @Test
+    fun draftComparesOnlyExplicitRolesAndClears() {
+        val poster = choice("poster", "00000000000000000000000000000001")
+        val icon = choice("icon", "00000000000000000000000000000002")
+        val saved = NovaArtworkStudioState(selectedCandidate = portal, overrideActive = true,
+            currentKinds = NovaArtworkKinds.ALL.toSet(), customKinds = setOf("icon"),
+            loadedKinds = setOf("poster", "icon"), choicesByKind = mapOf("poster" to listOf(poster), "icon" to listOf(icon)))
+        assertFalse(saved.hasDraft)
+        val edited = saved.reduce(NovaArtworkStudioAction.ChoiceSelected(poster))
+            .reduce(NovaArtworkStudioAction.ChoiceSelected(icon))
+        assertTrue(edited.hasDraft)
+        val one = edited.reduce(NovaArtworkStudioAction.ChoiceSelected(poster))
+        assertEquals(mapOf("icon" to icon), one.selections)
+        assertFalse(one.reduce(NovaArtworkStudioAction.ChoiceSelected(icon)).hasDraft)
+        val clear = edited.reduce(NovaArtworkStudioAction.ClearRequested)
+        assertTrue(clear.hasDraft && clear.clearingMatch)
+        assertTrue(clear.selections.isEmpty())
+        assertFalse(clear.canApply)
+        assertEquals(saved.currentKinds, clear.currentKinds)
+        assertFalse(clear.reduce(NovaArtworkStudioAction.EditingCancelled).hasDraft)
+        assertFalse(saved.copy(overrideActive = false).reduce(NovaArtworkStudioAction.ClearRequested).hasDraft)
+    }
+
+    @Test
     fun selectingIdentityStartsASeparateLazyPerKindDraft() {
         val oldHero = choice(NovaArtworkKinds.HERO, "00000000000000000000000000000001")
         val state = NovaArtworkStudioState(

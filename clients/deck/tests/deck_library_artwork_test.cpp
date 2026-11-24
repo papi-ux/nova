@@ -59,7 +59,11 @@ int main(int argc, char** argv) {
     auto published = provider.publish(snapshot, resolver, games);
     snapshot.library.games.front().artwork.logoScale = 2.5;
     snapshot.library.games.front().artwork.logoX = 0.25;
+    snapshot.library.games.front().artwork.customMatch = true;
+    snapshot.library.games.front().artwork.customKinds = {"poster"};
     published = provider.publish(snapshot, resolver, games);
+    require(published.front().toMap().value("customMatch").toBool() &&
+        published.front().toMap().value("customArtworkKinds").toStringList() == QStringList{"poster"}, "custom roles missing from Studio");
     require(published.front().toMap().value("logoTransform").toMap() == QVariantMap{{"scale",2.5},{"x",0.25},{"y",0.5}}, "logo placement missing from public model");
     const auto firstKey = key(published);
     QSize size;

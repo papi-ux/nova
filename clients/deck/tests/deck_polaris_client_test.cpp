@@ -235,6 +235,11 @@ void testArtworkManifestBoundaries() {
     assert(valid.hero == "/polaris/v1/games/game-7/artwork/hero?revision=one");
     assert(!valid.poster.empty() && !valid.logo.empty() && !valid.icon.empty() && valid.key.size() == 64);
     assert(valid.key.find("polaris") == std::string::npos);
+    auto custom = manifest;
+    custom["override"] = QJsonObject{{"active",true},{"kinds",QJsonArray{"poster","foreign","poster"}}};
+    const auto overridden = parse(custom);
+    assert(overridden.customMatch && overridden.customKinds == std::vector<std::string>{"poster"});
+    assert(!valid.customMatch && valid.customKinds.empty());
     auto transformed = manifest;
     transformed["override"] = QJsonObject{{"logo_transform",QJsonObject{{"scale",2.5},{"x",0.1},{"y",0.9}}}};
     const auto layout = parse(transformed);

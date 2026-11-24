@@ -25,6 +25,7 @@ Popup {
     readonly property var items: choosing ? choices : candidates
     property int current: 0
     property bool resetConfirm: false
+    readonly property bool hasDraft: resetConfirm || Object.keys(studioState.selections || {}).length > 0
     property bool wasBusy: false
     property string returnAfterWork: "search"
     readonly property var logoFallback: game.logoTransform || ({scale: 1, x: 0.5, y: 0.5})
@@ -61,6 +62,55 @@ Popup {
     component Copy: Label {
         color: NovaTheme.text; textFormat: Text.PlainText; wrapMode: Text.WordWrap
         font.pixelSize: 17 * unit * NovaTheme.fontScale
+    }
+    component Composition: ColumnLayout {
+        id: composition
+        property bool draft: false
+        objectName: draft ? "artwork-draft" : "artwork-saved"
+        readonly property string label: draft ? "Draft artwork" : "Saved artwork"
+        function roleSource(kind) {
+            if (draft && studio.resetConfirm && (studio.game.customArtworkKinds || []).includes(kind)) return ""
+            const choice = draft && !studio.resetConfirm && (studio.studioState.selections || {})[kind]
+            return choice ? choice.preview || "" : studio.game[kind] || ""
+        }
+        spacing: 4 * studio.unit
+        Copy { text: composition.label; font.bold: true }
+        Copy {
+            Layout.fillWidth: true; visible: composition.draft && studio.resetConfirm
+            text: "Custom roles return to automatic artwork."
+        }
+        Rectangle {
+            id: frame
+            Layout.fillWidth: true
+            implicitHeight: Math.max(100, Math.min(210 * studio.unit, width * 0.52))
+            color: NovaTheme.panel; radius: 6; clip: true
+            Image {
+                objectName: composition.objectName + "-hero"
+                anchors.fill: parent; source: composition.roleSource("hero")
+                fillMode: Image.PreserveAspectCrop; asynchronous: true
+                Accessible.role: Accessible.Graphic; Accessible.name: "Backdrop"
+            }
+            Image {
+                objectName: composition.objectName + "-poster"
+                anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; anchors.leftMargin: 8
+                width: parent.width * 0.25; height: parent.height * 0.86
+                source: composition.roleSource("poster"); asynchronous: true; fillMode: Image.PreserveAspectFit
+                Accessible.role: Accessible.Graphic; Accessible.name: "Poster"
+            }
+            LogoArtwork {
+                objectName: composition.objectName + "-logo"
+                anchors.fill: parent; source: composition.roleSource("logo")
+                placement: studio.settingsProvider ? studio.settingsProvider.logoPlacement(studio.hostId, studio.game.id, studio.logoFallback) : studio.logoFallback
+                description: "Logo"
+            }
+            Image {
+                objectName: composition.objectName + "-icon"
+                anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 8
+                width: Math.min(parent.width * 0.16, parent.height * 0.3); height: width
+                source: composition.roleSource("icon"); asynchronous: true; fillMode: Image.PreserveAspectFit
+                Accessible.role: Accessible.Graphic; Accessible.name: "Icon"
+            }
+        }
     }
     component Action: NovaButton {
         unit: studio.unit
@@ -142,10 +192,11 @@ Popup {
                     objectName: "artwork-result-" + index
                     unit: studio.unit; width: results.cellWidth - 12; height: results.cellHeight - 12
                     enabled: !studioState.busy
-                    Accessible.name: studio.choosing ? "Artwork choice " + (index + 1) : modelData.title
-                    Accessible.checked: studio.choosing && ((studioState.selections || {})[studioState.kind] || {}).token === modelData.token
+                    readonly property bool picked: studio.choosing && ((studioState.selections || {})[studioState.kind] || {}).token === modelData.token
+                    Accessible.name: studio.choosing ? (picked ? "Undo " : "Select ") + studioState.kind + " choice " + (index + 1) : modelData.title
+                    Accessible.checked: picked
                     onActiveFocusChanged: if (activeFocus) studio.current = index
-                    onClicked: { studio.returnAfterWork = "choice"; studio.choosing ? controller.selectArtwork(index) : controller.selectCandidate(index) }
+                    onClicked: { studio.resetConfirm = false; studio.returnAfterWork = "choice"; studio.choosing ? controller.selectArtwork(index) : controller.selectCandidate(index) }
                     Keys.onUpPressed: index >= Math.floor(results.width / results.cellWidth) ? studio.itemFocus(index - Math.floor(results.width / results.cellWidth)) : studio.choosing ? kindButtons.itemAt(0).forceActiveFocus() : searchButton.forceActiveFocus()
                     Keys.onDownPressed: index + Math.floor(results.width / results.cellWidth) < studio.items.length ? studio.itemFocus(index + Math.floor(results.width / results.cellWidth)) : apply.enabled ? apply.forceActiveFocus() : refresh.forceActiveFocus()
                     Keys.onLeftPressed: studio.itemFocus(index - 1)
@@ -155,7 +206,7 @@ Popup {
                         Image { Layout.fillWidth: true; Layout.fillHeight: true; source: modelData.preview || ""; asynchronous: true; fillMode: Image.PreserveAspectFit }
                         Copy {
                             Layout.fillWidth: true; color: parent.parent.activeFocus ? NovaTheme.focusText : NovaTheme.text
-                            text: studio.choosing ? "Choice " + (index + 1) + (((studioState.selections || {})[studioState.kind] || {}).token === modelData.token ? " · Selected" : "") : modelData.title
+                            text: studio.choosing ? "Choice " + (index + 1) + (picked ? " · Undo choice" : "") : modelData.title
                             maximumLineCount: 2; elide: Text.ElideRight; font.pixelSize: 14 * unit * NovaTheme.fontScale
                         }
                     }
@@ -164,39 +215,27 @@ Popup {
             NovaScrollColumn {
                 Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1
                 spacing: 10 * unit
-                Copy { text: "Current → Preview"; font.bold: true }
-                RowLayout {
-                    Layout.fillWidth: true; Layout.preferredHeight: 210 * unit
-                    Repeater {
-                        model: [false, true]
-                        Item {
-                            required property bool modelData
-                            Layout.fillWidth: true; Layout.fillHeight: true
-                            Image { anchors.fill: parent; source: game.hero || ""; fillMode: Image.PreserveAspectCrop; clip: true; opacity: 0.3 }
-                            Image {
-                                anchors.fill: parent; anchors.margins: 5
-                                source: modelData && ((studioState.selections || {})[studioState.kind] || {}).preview ? studioState.selections[studioState.kind].preview
-                                    : game[studioState.kind === "hero" ? "hero" : studioState.kind || "poster"] || ""
-                                asynchronous: true; fillMode: Image.PreserveAspectFit
-                            }
-                        }
-                    }
+                Composition { Layout.fillWidth: true }
+                Loader {
+                    Layout.fillWidth: true
+                    active: studio.hasDraft
+                    visible: active
+                    sourceComponent: Component { Composition { draft: true } }
                 }
                 Copy { Layout.fillWidth: true; text: choosing ? "Match: " + ((studioState.candidate || {}).title || "") : (studio.items[studio.current] || {}).title || "Search, choose a game match, then select images." }
-                Copy { Layout.fillWidth: true; color: NovaTheme.secondary; text: "Selections stay in preview until you apply them. Saved artwork is shared through this PC." }
+                Copy { Layout.fillWidth: true; color: NovaTheme.secondary; text: "Apply saves your choices to this PC." }
                 Copy { Layout.fillWidth: true; text: studioState.copy || ""; color: studioState.uncertain ? NovaTheme.warning : NovaTheme.secondary }
             }
         }
-        Copy { visible: resetConfirm; text: "Clear the custom artwork match on this PC? The next refresh can find automatic artwork again."; color: NovaTheme.warning; Layout.fillWidth: true }
         RowLayout {
             Layout.fillWidth: true
             Action { id: refresh; text: "Refresh art"; enabled: !!controller && !studioState.busy && !studioState.uncertain; onClicked: controller.refreshArtwork(); Keys.onRightPressed: clear.forceActiveFocus(); Keys.onUpPressed: items.length ? studio.itemFocus(current) : searchButton.forceActiveFocus() }
-            Action { id: clear; objectName: "artwork-reset"; text: resetConfirm ? "Confirm reset" : "Reset match"; enabled: refresh.enabled; onClicked: { if (resetConfirm) { controller.resetArtwork(); resetConfirm = false } else resetConfirm = true }
+            Action { id: clear; objectName: "artwork-reset"; text: resetConfirm ? "Confirm clear" : "Clear custom match"; enabled: refresh.enabled && studio.game.customMatch === true; onClicked: { if (resetConfirm) { controller.resetArtwork(); resetConfirm = false } else resetConfirm = true }
                 Keys.onLeftPressed: refresh.forceActiveFocus(); Keys.onRightPressed: discard.forceActiveFocus(); Keys.onUpPressed: searchButton.forceActiveFocus() }
-            Action { id: discard; text: "Discard"; enabled: !!controller && !studioState.busy; onClicked: { controller.discard(); resetConfirm = false }
+            Action { id: discard; objectName: "artwork-discard"; text: "Discard"; enabled: !!controller && !studioState.busy; onClicked: { controller.discard(); resetConfirm = false }
                 Keys.onLeftPressed: clear.forceActiveFocus(); Keys.onRightPressed: apply.forceActiveFocus(); Keys.onUpPressed: searchButton.forceActiveFocus() }
             Item { Layout.fillWidth: true }
-            Action { id: apply; objectName: "artwork-apply"; text: "Apply"; primary: true; enabled: studioState.canApply || false; onClicked: { studio.returnAfterWork = "search"; controller.applyArtwork() }
+            Action { id: apply; objectName: "artwork-apply"; text: "Apply"; primary: true; enabled: !studio.resetConfirm && (studioState.canApply || false); onClicked: { studio.returnAfterWork = "search"; controller.applyArtwork() }
  Keys.onLeftPressed: discard.forceActiveFocus(); Keys.onUpPressed: items.length ? studio.itemFocus(current) : searchButton.forceActiveFocus() }
         }
     }

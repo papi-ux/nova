@@ -31,10 +31,16 @@ QVariantList DeckLibraryArtwork::publish(const backend::DeckLiveHostLibrarySnaps
         auto item = value.toMap();
         for (const auto* kind : {"poster", "hero", "logo", "icon"}) item.remove(kind);
         item.remove("logoTransform");
+        item.remove("customMatch");
+        item.remove("customArtworkKinds");
         const auto id = item.value("id").toString();
         const auto game = std::find_if(snapshot.library.games.begin(), snapshot.library.games.end(),
             [&](const auto& candidate) { return candidate.id == id.toStdString(); });
         if (game == snapshot.library.games.end() || !resolver_ || game->appId <= 0) { value = item; continue; }
+        item["customMatch"] = game->artwork.customMatch;
+        QStringList customKinds;
+        for (const auto& kind : game->artwork.customKinds) customKinds << QString::fromStdString(kind);
+        item["customArtworkKinds"] = customKinds;
         item["logoTransform"] = QVariantMap{{"scale", game->artwork.logoScale}, {"x", game->artwork.logoX}, {"y", game->artwork.logoY}};
         std::string path;
         if (standard) path = "/appasset?appid=" + std::to_string(game->appId) + "&AssetType=2&AssetIdx=0";

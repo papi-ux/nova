@@ -2791,6 +2791,9 @@ class NovaGameDetailActivity : NovaActivity() {
                     apiClient = apiClient,
                     sourceLabel = currentGame.sourceLabel,
                     onDestination = { next ->
+                        if (next == NovaGameDetailDestination.ARTWORK && !artworkState.working) {
+                            artworkState = artworkState.reduce(NovaArtworkStudioAction.EditingCancelled)
+                        }
                         if (next == NovaGameDetailDestination.PLAY_SETUP) openPlaySetup() else destination = next
                     },
                     onDismissDestination = { dismissActiveDetailDestination() },
@@ -2875,7 +2878,11 @@ class NovaGameDetailActivity : NovaActivity() {
                             when (result) {
                                 is NovaArtworkMutationResult.Committed -> {
                                     val manifest = result.game.artwork ?: return@mutationResult
-                                    acceptArtwork(manifest)
+                                    if (manifest == currentGame.artwork) {
+                                        artworkState = artworkState.copy(working = false, error = null)
+                                    } else {
+                                        acceptArtwork(manifest)
+                                    }
                                 }
                                 NovaArtworkMutationResult.Rejected,
                                 NovaArtworkMutationResult.Failed -> {

@@ -93,7 +93,15 @@ bool DeckGameTools::selectArtwork(int index) {
     if (busy() || blocked_ || index < 0 || index >= choices_.size()) return false;
     const auto c = choices_[index].toMap();
     if (c.value("expiresAt").toLongLong() <= QDateTime::currentSecsSinceEpoch()) { copy_ = "This artwork choice expired. Search again to get fresh choices."; emit stateChanged(); return false; }
-    selections_[kind_] = c; copy_ = "Preview only. Apply saves your selected artwork to this PC."; emit stateChanged(); return true;
+    if (selections_.value(kind_).toMap().value("token") == c.value("token")) {
+        selections_.remove(kind_);
+        copy_ = "Choice undone.";
+    } else {
+        selections_[kind_] = c;
+        copy_ = "Apply saves your selected artwork to this PC.";
+    }
+    emit stateChanged();
+    return true;
 }
 bool DeckGameTools::applyArtwork() {
     if (!state().value("canApply").toBool()) return false;
@@ -229,7 +237,10 @@ void DeckGameTools::poll() {
             }
             if (job->action == "spaceRefresh") artworkResolution_ = job->result;
             if (job->action == "checkArtwork") { uncertain_ = false; artworkResolution_.clear(); libraryChanged = true; }
-            if (mutation(job->action)) { clearEditing(); libraryChanged = true; }
+            if (mutation(job->action)) {
+                if (job->action != "refreshArt") clearEditing();
+                libraryChanged = true;
+            }
         } else if (job->sent) uncertain_ = true;
     }
     if (current && job->valid && !job->valid()) {

@@ -82,7 +82,10 @@ data class NovaArtworkStudioState(
     val loadedKinds: Set<String> = emptySet(),
     val choiceGeneration: Long = 0,
     val selections: Map<String, PolarisArtworkChoice> = emptyMap(),
+    val gameId: String = "",
     val overrideActive: Boolean = false,
+    val customKinds: Set<String> = emptySet(),
+    val clearingMatch: Boolean = false,
     val currentMatchTitle: String = "",
     val currentMatchSource: String = "",
     val currentMatchManual: Boolean = false,
@@ -91,6 +94,8 @@ data class NovaArtworkStudioState(
     val logoX: Float = 0.5f,
     val logoY: Float = 0.5f,
 ) {
+    val hasDraft: Boolean get() = clearingMatch || selections.isNotEmpty()
+
     val canApply: Boolean
         get() = !working &&
             loadingKinds.isEmpty() &&
@@ -113,6 +118,7 @@ data class NovaArtworkStudioState(
     fun reduce(action: NovaArtworkStudioAction): NovaArtworkStudioState = when (action) {
         NovaArtworkStudioAction.SearchLoading -> copy(working = true, error = null)
         is NovaArtworkStudioAction.SearchLoaded -> copy(
+            clearingMatch = false,
             working = false,
             error = action.emptyMessage.takeIf { action.candidates.isEmpty() },
             candidates = action.candidates,
@@ -131,6 +137,7 @@ data class NovaArtworkStudioState(
         )
 
         is NovaArtworkStudioAction.IdentitySelected -> copy(
+            clearingMatch = false,
             error = null,
             selectedCandidate = action.candidate,
             choiceGeneration = choiceGeneration + 1,
@@ -141,6 +148,7 @@ data class NovaArtworkStudioState(
             selections = emptyMap(),
         )
         NovaArtworkStudioAction.IdentityChangeRequested -> copy(
+            clearingMatch = false,
             error = null,
             selectedCandidate = null,
             choiceGeneration = choiceGeneration + 1,
@@ -181,8 +189,15 @@ data class NovaArtworkStudioState(
             if (
                 choice.kind in loadedKinds &&
                 choicesByKind[choice.kind]?.contains(choice) == true
-            ) copy(selections = selections + (choice.kind to choice), error = null) else this
+            ) {
+                val next = if (selections[choice.kind] == choice) selections - choice.kind
+                    else selections + (choice.kind to choice)
+                copy(selections = next, clearingMatch = false, error = null)
+            } else this
         }
+        NovaArtworkStudioAction.ClearRequested -> if (overrideActive && !working) {
+            copy(clearingMatch = true, selections = emptyMap(), error = null)
+        } else this
         NovaArtworkStudioAction.MutationLoading -> copy(working = true, error = null)
         is NovaArtworkStudioAction.ApplyFailed -> copy(
             working = false,
@@ -194,6 +209,7 @@ data class NovaArtworkStudioState(
         )
 
         NovaArtworkStudioAction.EditingReset -> copy(
+            clearingMatch = false,
             working = false,
             choiceGeneration = choiceGeneration + 1,
             error = null,
@@ -205,6 +221,7 @@ data class NovaArtworkStudioState(
             selections = emptyMap(),
         )
         NovaArtworkStudioAction.EditingCancelled -> copy(
+            clearingMatch = false,
             working = false,
             choiceGeneration = choiceGeneration + 1,
             error = null,
@@ -232,6 +249,8 @@ data class NovaArtworkStudioState(
                 )
             }
             return NovaArtworkStudioState(
+                gameId = game.id,
+                customKinds = manifest?.override?.kinds.orEmpty().intersect(NovaArtworkKinds.ALL.toSet()),
                 currentCandidate = currentCandidate,
                 selectedCandidate = currentCandidate,
                 overrideActive = manifest?.override?.active == true,
@@ -277,6 +296,7 @@ sealed interface NovaArtworkStudioAction {
         val generation: Long,
     ) : NovaArtworkStudioAction
     data class ChoiceSelected(val choice: PolarisArtworkChoice) : NovaArtworkStudioAction
+    data object ClearRequested : NovaArtworkStudioAction
     data object MutationLoading : NovaArtworkStudioAction
     data class ApplyFailed(val message: String) : NovaArtworkStudioAction
     data object EditingReset : NovaArtworkStudioAction
@@ -293,9 +313,8 @@ fun NovaArtworkStudio(
     onChangeIdentity: () -> Unit,
     onKindSelected: (String) -> Unit,
     onChoiceSelected: (PolarisArtworkChoice) -> Unit,
-    onReset: (NovaArtworkStudioAction) -> Unit,
+    onEdit: (NovaArtworkStudioAction) -> Unit,
     onApply: (PolarisArtworkMatchCandidate, Map<String, PolarisArtworkChoice>) -> Unit,
-    onCancel: (NovaArtworkStudioAction) -> Unit,
     onClear: () -> Unit,
     onTransform: (Float, Float, Float) -> Unit,
     candidatePreviewLoader: (ImageView, PolarisArtworkMatchCandidate) -> Unit,
@@ -316,9 +335,9 @@ fun NovaArtworkStudio(
 ) {
     val colors = LocalNovaComposeColors.current
     val surfaces = LocalNovaLibrarySurfaces.current
-    var expanded by remember(initialQuery) { mutableStateOf(initiallyExpanded) }
+    var expanded by remember(state.gameId, initialQuery) { mutableStateOf(initiallyExpanded) }
     if (fillsDestination) expanded = true
-    var query by remember(initialQuery) { mutableStateOf(initialQuery) }
+    var query by remember(state.gameId, initialQuery) { mutableStateOf(initialQuery) }
     val title = stringResource(R.string.nova_artwork_studio_title)
     val summary = stringResource(R.string.nova_artwork_studio_summary)
     val toggleDescription = stringResource(
@@ -422,10 +441,11 @@ fun NovaArtworkStudio(
                         )
                         if (state.overrideActive) {
                             NovaActionButton(
-                                text = stringResource(R.string.nova_artwork_clear_match),
-                                onClick = onClear,
+                                text = stringResource(if (state.clearingMatch) R.string.nova_artwork_confirm_clear else R.string.nova_artwork_clear_match),
+                                onClick = {
+                                    if (state.clearingMatch) onClear() else onEdit(NovaArtworkStudioAction.ClearRequested)
+                                },
                                 enabled = !state.working && state.loadingKinds.isEmpty(),
-                                contentDescription = stringResource(R.string.nova_artwork_clear_match_description),
                             )
                         }
                     }
@@ -441,7 +461,7 @@ fun NovaArtworkStudio(
                         // Beside the identity column the two start level; under it, a gap.
                         topGap = if (twoColumn) 0.dp else 10.dp,
                         compositionHeight = if (twoColumn) {
-                            novaStudioCompositionHeight(fitHeight)
+                            novaStudioCompositionHeight(fitHeight, state.hasDraft)
                         } else {
                             NOVA_STUDIO_COMPOSITION_HEIGHT
                         },
@@ -481,14 +501,14 @@ fun NovaArtworkStudio(
 
                     // Pinned below both columns, so the apply target stops moving as
                     // candidates load in above it.
-                    if (state.selectedCandidate != null) {
+                    if (state.selectedCandidate != null || state.clearingMatch) {
                         NovaStudioButtonCells(modifier = Modifier.padding(top = 10.dp)) {
-                            NovaActionButton(
+                            if (!state.clearingMatch) NovaActionButton(
                                 text = stringResource(R.string.nova_artwork_studio_reset),
-                                onClick = { onReset(NovaArtworkStudioAction.EditingReset) },
+                                onClick = { onEdit(NovaArtworkStudioAction.EditingReset) },
                                 enabled = !state.working,
                             )
-                            NovaActionButton(
+                            if (state.selectedCandidate != null && !state.clearingMatch) NovaActionButton(
                                 text = stringResource(R.string.nova_artwork_studio_apply),
                                 onClick = { onApply(state.selectedCandidate, state.selections) },
                                 enabled = state.canApply,
@@ -498,7 +518,7 @@ fun NovaArtworkStudio(
                             NovaActionButton(
                                 text = stringResource(R.string.cancel),
                                 onClick = {
-                                    onCancel(NovaArtworkStudioAction.EditingCancelled)
+                                    onEdit(NovaArtworkStudioAction.EditingCancelled)
                                     // A card folds away when its edit is dropped. The destination
                                     // has nothing to fold into: it used to leave the window empty.
                                     if (!fillsDestination) expanded = false
@@ -530,9 +550,10 @@ private val NOVA_STUDIO_COMPOSITION_CHROME = 68.dp
  * They share what is there: never so short the composition stops reading, never so tall that a
  * hero crop turns into a poster.
  */
-internal fun novaStudioCompositionHeight(fitHeight: Dp): Dp {
+internal fun novaStudioCompositionHeight(fitHeight: Dp, comparing: Boolean = true): Dp {
     if (fitHeight == Dp.Unspecified || fitHeight <= 0.dp) return NOVA_STUDIO_COMPOSITION_HEIGHT
-    return ((fitHeight - NOVA_STUDIO_COMPOSITION_CHROME) / 2).coerceIn(132.dp, 240.dp)
+    val count = if (comparing) 2 else 1
+    return ((fitHeight - NOVA_STUDIO_COMPOSITION_CHROME) / count).coerceIn(132.dp, 240.dp)
 }
 
 @Composable
@@ -585,52 +606,27 @@ private fun NovaArtworkStudioComparison(
     compositionHeight: Dp = NOVA_STUDIO_COMPOSITION_HEIGHT,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = topGap)) {
-        val wide = maxWidth >= 620.dp
-        if (wide) {
+        val composition: @Composable (Boolean, Modifier) -> Unit = { draft, modifier ->
+            NovaArtworkComposition(
+                title = stringResource(if (draft) R.string.nova_artwork_live_preview else R.string.nova_artwork_current_composition),
+                state = state,
+                useDraft = draft,
+                currentArtworkPresentationKey = currentArtworkPresentationKey,
+                currentArtworkLoader = currentArtworkLoader,
+                choicePreviewLoader = choicePreviewLoader,
+                modifier = modifier.testTag(if (draft) "artwork-draft" else "artwork-saved"),
+                height = compositionHeight,
+            )
+        }
+        if (maxWidth >= 620.dp) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                NovaArtworkComposition(
-                    title = stringResource(R.string.nova_artwork_current_composition),
-                    state = state,
-                    useDraft = false,
-                    currentArtworkPresentationKey = currentArtworkPresentationKey,
-                    currentArtworkLoader = currentArtworkLoader,
-                    choicePreviewLoader = choicePreviewLoader,
-                    modifier = Modifier.weight(1f),
-                    height = compositionHeight,
-                )
-                NovaArtworkComposition(
-                    title = stringResource(R.string.nova_artwork_live_preview),
-                    state = state,
-                    useDraft = true,
-                    currentArtworkPresentationKey = currentArtworkPresentationKey,
-                    currentArtworkLoader = currentArtworkLoader,
-                    choicePreviewLoader = choicePreviewLoader,
-                    modifier = Modifier.weight(1f),
-                    height = compositionHeight,
-                )
+                composition(false, Modifier.weight(1f))
+                if (state.hasDraft) composition(true, Modifier.weight(1f))
             }
         } else {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                NovaArtworkComposition(
-                    title = stringResource(R.string.nova_artwork_current_composition),
-                    state = state,
-                    useDraft = false,
-                    currentArtworkPresentationKey = currentArtworkPresentationKey,
-                    currentArtworkLoader = currentArtworkLoader,
-                    choicePreviewLoader = choicePreviewLoader,
-                    modifier = Modifier.fillMaxWidth(),
-                    height = compositionHeight,
-                )
-                NovaArtworkComposition(
-                    title = stringResource(R.string.nova_artwork_live_preview),
-                    state = state,
-                    useDraft = true,
-                    currentArtworkPresentationKey = currentArtworkPresentationKey,
-                    currentArtworkLoader = currentArtworkLoader,
-                    choicePreviewLoader = choicePreviewLoader,
-                    modifier = Modifier.fillMaxWidth(),
-                    height = compositionHeight,
-                )
+                composition(false, Modifier.fillMaxWidth())
+                if (state.hasDraft) composition(true, Modifier.fillMaxWidth())
             }
         }
     }
@@ -651,6 +647,9 @@ private fun NovaArtworkComposition(
     val surfaces = LocalNovaLibrarySurfaces.current
     Column(modifier) {
         Text(title, color = colors.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        if (useDraft && state.clearingMatch) {
+            Text(stringResource(R.string.nova_artwork_clear_preview), color = colors.textSecondary, fontSize = 12.sp)
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -749,7 +748,7 @@ private fun StudioCompositionAsset(
             modifier = modifier,
             scaleType = scaleType,
         )
-        kind in state.currentKinds -> StudioArtworkImage(
+        kind in state.currentKinds && !(useDraft && state.clearingMatch && kind in state.customKinds) -> StudioArtworkImage(
             presentationKey = currentArtworkPresentationKey(kind),
             contentDescription = contentDescription,
             loader = { currentArtworkLoader(it, kind) },
@@ -1007,12 +1006,12 @@ private fun NovaArtworkChoiceCell(
             },
         )
         NovaActionButton(
-            text = stringResource(if (selected) R.string.nova_artwork_selected else R.string.nova_artwork_select),
+            text = stringResource(if (selected) R.string.nova_artwork_undo_choice else R.string.nova_artwork_select),
             onClick = { onChoiceSelected(choice) },
             modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
             enabled = enabled,
             selected = selected,
-            contentDescription = stringResource(R.string.nova_artwork_choice_select_description, kindLabel, index + 1),
+            contentDescription = stringResource(if (selected) R.string.nova_artwork_undo_choice_description else R.string.nova_artwork_choice_select_description, kindLabel, index + 1),
             minHeight = 34.dp,
             fontSize = 11.sp,
         )

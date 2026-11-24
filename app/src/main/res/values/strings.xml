@@ -1932,6 +1932,10 @@
     <string name="nova_artwork_studio_expand">Open Artwork Studio</string>
     <string name="nova_artwork_studio_collapse">Close Artwork Studio</string>
     <string name="nova_artwork_refresh_description">Refresh automatic artwork</string>
+    <string name="nova_artwork_confirm_clear">Confirm clear</string>
+    <string name="nova_artwork_clear_preview">Custom roles return to automatic artwork.</string>
+    <string name="nova_artwork_undo_choice">Undo choice</string>
+    <string name="nova_artwork_undo_choice_description">Undo %1$s choice %2$d</string>
     <string name="nova_artwork_clear_match_description">Clear the custom artwork match</string>
     <string name="nova_artwork_studio_apply">Apply Selected Artwork</string>
     <string name="nova_artwork_studio_apply_description">Apply the complete selected artwork set atomically</string>
@@ -1939,8 +1943,8 @@
     <string name="nova_artwork_current_match">Current Match</string>
     <string name="nova_artwork_match_manual">Manual</string>
     <string name="nova_artwork_match_automatic">Automatic</string>
-    <string name="nova_artwork_current_composition">Current Composition</string>
-    <string name="nova_artwork_live_preview">Live Draft Preview</string>
+    <string name="nova_artwork_current_composition">Saved artwork</string>
+    <string name="nova_artwork_live_preview">Draft artwork</string>
     <string name="nova_artwork_preview_hero">Hero Preview</string>
     <string name="nova_artwork_preview_poster">Poster Preview</string>
     <string name="nova_artwork_preview_logo">Logo Preview</string>

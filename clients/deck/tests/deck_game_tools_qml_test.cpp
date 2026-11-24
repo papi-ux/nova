@@ -61,7 +61,7 @@ int main(int argc,char** argv) {
                 displayCapabilities: ({known:true,refreshHz:90})
                 Component.onCompleted: prepare()
             }
-            ArtworkStudio { id:studio; controller:tools; settingsProvider:settings; hostId:"host"; game:({id:"game",title:"Moonlit Harbor",poster:"image://art/current",hero:"image://art/backdrop",logo:"",icon:""}) }
+            ArtworkStudio { id:studio; controller:tools; settingsProvider:settings; hostId:"host"; game:({id:"game",title:"Moonlit Harbor",poster:"image://art/current",hero:"image://art/backdrop",logo:"image://art/logo",icon:"image://art/icon",customMatch:true,customArtworkKinds:["poster"]}) }
             GameShortcut { id:steamSheet; controller:shortcuts; game:({id:"game",title:"Moonlit Harbor"}) }
         }
     )",QUrl());
@@ -200,15 +200,51 @@ int main(int argc,char** argv) {
     check(steamRow->isVisible() && !steamNotice->isVisible(),"a blank host Steam sentence left an empty notice");
     host.steamReason="Steam may ask you to choose a launch option on your PC."; QMetaObject::invokeMethod(setup,"prepare"); wait([&]{return !tools.busy();});
     QMetaObject::invokeMethod(root.get(),"art");wait([&]{return !tools.busy();});
+    const auto compare = [&](bool draft) {
+        check(find(window->contentItem(),"artwork-saved"), "saved artwork missing");
+        check(bool(find(window->contentItem(),"artwork-draft")) == draft, "unexpected draft artwork");
+    };
+    const auto source = [&](const char* composition, const char* role) {
+        return item(qPrintable(QString("artwork-%1-%2").arg(composition,role)))->property("source").toUrl().toString();
+    };
+    const auto activate = [&](const char* name) {
+        item(name)->forceActiveFocus();
+        QTest::keyClick(window,Qt::Key_Return);
+        settle();
+    };
+    compare(false);
+    capture("artwork-saved");
+    for (const char* role : {"poster","hero","logo","icon"})
+        check(!source("saved",role).isEmpty(),"saved composition missing a role");
+    activate("artwork-reset");
+    compare(true);
+    check(source("draft","poster").isEmpty() && source("draft","icon") == source("saved","icon"),"clear draft lost the wrong role");
+    check(host.writes == 0,"clear preview wrote the host");
+    activate("artwork-discard");
+    compare(false);
     auto* search=item("artwork-search");search->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);wait([&]{return !tools.busy();});
     QTest::keyClick(window,Qt::Key_Down);settle();check(window->activeFocusItem()==item("artwork-result-0"),"search to candidate focus lost");
+    compare(false);
     QTest::keyClick(window,Qt::Key_Return);wait([&]{return !tools.busy();});
     auto* choice=item("artwork-result-0");choice->forceActiveFocus();settle();
+    compare(false);
     auto* touch=QTest::createTouchDevice();const auto point=choice->mapToScene(QPointF(choice->width()/2,choice->height()/2)).toPoint();
     QTest::touchEvent(window,touch).press(0,point,window).commit();QTest::touchEvent(window,touch).release(0,point,window).commit();settle();
+    compare(true);
+    check(source("draft","poster") == "image://art/0","chosen poster absent");
+    for (const char* role : {"hero","logo","icon"})
+        check(source("draft",role) == source("saved",role),"poster choice changed a different role");
+    activate("artwork-result-1");
+    check(source("draft","poster") == "image://art/1","second image of same game did not replace draft");
+    activate("artwork-result-1");
+    compare(false);
+    activate("artwork-result-0");
     check(tools.state()["canApply"].toBool() && host.writes==0,"touch preview saved before apply");
     capture("artwork-960-large");window->resize(1280,800);settle();capture("artwork-1280-large");
-    item("artwork-apply")->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);wait([&]{return !tools.busy();});if(host.writes!=1) std::cerr << "writes=" << host.writes << " state=" << QJsonDocument::fromVariant(tools.state()).toJson().toStdString(); check(host.writes==1,"explicit apply not sent once");
+    activate("artwork-apply");
+    wait([&]{return !tools.busy();});
+    compare(false);
+    check(host.writes==1,"explicit apply not sent once");
     QTest::keyClick(window,Qt::Key_Escape);settle();
     QMetaObject::invokeMethod(root.get(),"steam");settle();capture("steam-entry-1280-large");
     QTest::keyClick(window,Qt::Key_Escape);settle();

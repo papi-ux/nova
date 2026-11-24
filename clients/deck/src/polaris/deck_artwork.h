@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 namespace nova::deck {
 // Backend-only, validated cached variants of the version-one artwork contract.
@@ -15,5 +16,7 @@ struct DeckArtworkManifest {
     double logoScale = 1.0;
     double logoX = 0.5;
     double logoY = 0.5;
+    bool customMatch = false;
+    std::vector<std::string> customKinds;
 };
 }
