@@ -299,12 +299,11 @@ std::optional<DeckDesktopPacket> DeckNativeSessionController::desktopPosition(QP
 }
 
 QString DeckNativeSessionController::controllerHint() const {
-    if (!controllerMask_) return "Connect a controller, or use a mouse and keyboard.";
     for (unsigned player = 0; player < 16; ++player)
         if ((controllerMask_ & (1u << player)) && controllerRouters_[player].awaitingNeutral())
             return "Release the buttons, sticks and triggers to continue.";
     // The normal shortcut uses Deck button glyphs in QML. This text is reserved
-    // for actionable connection/neutral-input notices, even with hints hidden.
+    // for a connected controller that the player needs to release.
     return {};
 }
 

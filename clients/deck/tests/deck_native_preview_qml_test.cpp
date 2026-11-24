@@ -1645,6 +1645,10 @@ int main(int argc, char** argv) {
     session.resumeInput(); settle();
     require(!controls->isVisible() && hint->isVisible() && shortcut->isVisible(), "button/hint cannot be hidden independently");
     screenshot("stream-shortcut-glyphs-large-960.png");
+    players.connected = false; emit players.playersChanged(); settle();
+    require(controls->isVisible() && !hint->isVisible(), "controller shortcut covered keyboard and mouse play");
+    players.connected = true; emit players.playersChanged(); settle();
+    require(!controls->isVisible() && hint->isVisible(), "reconnecting changed the saved overlay preferences");
     key(*window, Qt::Key_Escape);
     require(session.controlsVisible(), "hidden touch button blocked menu access");
     QMetaObject::invokeMethod(appearance, "open"); settle();
