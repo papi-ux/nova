@@ -1,13 +1,14 @@
 package com.papi.nova.ui
 
-import android.app.Instrumentation
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.BitmapFactory
 import android.graphics.drawable.BitmapDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -36,11 +37,18 @@ class NovaReadablePostersTest {
         if (view is ViewGroup) for (i in 0 until view.childCount) yieldAll(pictures(view.getChildAt(i)))
     }
 
-    private fun capture(name: String) {
+    private fun capture(name: String, shows: (Bitmap) -> Boolean = { true }) {
         if (!evidence) return
-        val bitmap = instrumentation.uiAutomation.takeScreenshot()
-        File(folder, "$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-        bitmap.recycle()
+        ui.waitForIdle()
+        ui.waitUntil(5000) {
+            val bitmap = instrumentation.uiAutomation.takeScreenshot()
+            try {
+                if (!shows(bitmap)) false else {
+                    File(folder, "$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                    true
+                }
+            } finally { bitmap.recycle() }
+        }
     }
 
     @Test fun plainArtworkOnAPairedLibrary() {
@@ -88,9 +96,11 @@ class NovaReadablePostersTest {
                         return state
                     }
                     val before = host.ids.indices.map { loaded(it) }
-                    // Read the first row again without activating any poster. Touch scrolling keeps
-                    // the cards unfocused; Plain Artwork leaves the optional captions hidden.
                     loaded(0)
+                    ui.onNodeWithTag("nova-library-toolbar-options").performSemanticsAction(SemanticsActions.RequestFocus)
+                    ui.onNodeWithTag("nova-library-toolbar-options").assertIsFocused()
+                    for (index in 0..3) ui.onNodeWithTag("nova-poster-${host.ids[index]}").assertIsNotFocused()
+                    observations += "toolbar Options owns focus while all four missing posters show their titles"
                     capture("01-library-before-focus")
                     loaded(3)
                     capture("02-library-long-title")
@@ -117,7 +127,15 @@ class NovaReadablePostersTest {
                     // revision; a new Activity reads it and the same-name game's cover independently.
                     host.savedRevision = 1
                     loaded(0, "image manual")
-                    capture("03-new-poster")
+                    val poster = ui.onNodeWithTag("nova-poster-art-${host.ids[0]}", true).fetchSemanticsNode().boundsInWindow
+                    // Wait for the actual window compositor. A decoded ImageView can be one frame
+                    // ahead of a screenshot; the selected fixture's amber sun identifies its pixels.
+                    val x = (poster.left + 0.62f * poster.width).toInt()
+                    val y = (poster.top + 0.30f * poster.height).toInt()
+                    capture("03-new-poster") { screen ->
+                        val pixel = screen.getPixel(x, y)
+                        Color.red(pixel) > 150 && Color.red(pixel) - Color.blue(pixel) > 45
+                    }
                     host.savedRevision = 2
                     loaded(0, "image monochrome")
                     scenario.recreate()

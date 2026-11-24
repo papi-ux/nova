@@ -1,7 +1,6 @@
 #include "runtime/deck_library_artwork.h"
 #include "runtime/deck_play_settings.h"
 
-#include <QBuffer>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -107,26 +106,26 @@ int main(int argc, char** argv) {
         ApplicationWindow {
             width: 1280; height: 800; visible: true
             property var rows: []
-            property var played: ({})
+            property string playedId: ""
+            property int playedAppId: 0
+            function refresh(next) { library.prepare(true); rows = next; library.apply() }
             function reduce() { NovaTheme.setReduceMotion(true) }
             LibraryBrowser {
-                objectName: "library"; anchors.fill: parent
+                id: library; objectName: "library"; anchors.fill: parent
                 settingsProvider: settings; games: rows
                 host: ({id: "4f038532-b37d-4511-8309-e243df448bfd", displayName: "Fixture PC"})
                 refreshState: ({busy: false, failed: false, destinationPlayable: true})
-                onPlayRequested: game => played = game
+                onPlayRequested: game => { playedId = game.id; playedAppId = game.appId }
             }
         }
     )", QUrl());
     std::unique_ptr<QObject> root;
     QQuickWindow* window = nullptr;
     auto open = [&] {
-        root.reset(component.create());
+        root.reset(component.createWithInitialProperties({{"rows", published}}));
         require(bool(root), component.errorString());
         window = qobject_cast<QQuickWindow*>(root.get());
         require(window, "no native library window");
-        root->setProperty("rows", published);
-        require(QMetaObject::invokeMethod(root.get(), "reduce"), "Reduce Motion missing");
         QTest::qWait(120);
     };
     open();
@@ -166,6 +165,7 @@ int main(int argc, char** argv) {
         std::lock_guard lock(guard);
         require(!requests.contains("/polaris/v1/games/" + ids[0] + "/cover"), "requested known missing poster");
     }
+    require(QMetaObject::invokeMethod(root.get(), "reduce"), "Reduce Motion missing");
     window->resize(960, 540);
     QTest::qWait(160);
     for (int i = 0; i < 4; ++i) require(inspect(i), "handheld title missing");
@@ -181,8 +181,10 @@ int main(int argc, char** argv) {
         auto* play = named("game-detail-play"); require(play, "Play missing"); play->forceActiveFocus();
         QTest::keyClick(window, Qt::Key_Space);
         QTest::qWait(30);
-        const auto selected = root->property("played").value<QJSValue>().toVariant().toMap();
-        require(selected.value("id").toString() == ids[i] && selected.value("appId").toInt() == 9101 + i, "wrong game passed to Play");
+        const auto played = root->property("playedId").toString();
+        const int appId = root->property("playedAppId").toInt();
+        std::cout << "Play " << played.toStdString() << " appId=" << appId << std::endl;
+        require(played == ids[i] && appId == 9101 + i, "wrong game passed to Play " + ids[i]);
         require(QMetaObject::invokeMethod(library, "back"), "back missing");
         QTest::qWait(30);
     }
@@ -194,7 +196,7 @@ int main(int argc, char** argv) {
         first["artwork"] = QJsonObject{{"version",1},{"revision",rev},{"assets",QJsonObject{{"poster",QJsonObject{{"cached",true},{"url",route}}}}}};
         changed[0] = first; page["games"] = changed;
         published = publish();
-        root->setProperty("rows", published);
+        require(QMetaObject::invokeMethod(root.get(), "refresh", Q_ARG(QVariant, published)), "refresh unavailable");
         require(!inspect(0) && !inspect(5), "saved cover did not replace title or manual cover changed");
         const auto uri = published.front().toMap().value("poster").toString();
         require(provider->requestImage(uri.section('/',-1), nullptr, {}) == QImage::fromData(revision == 1 ? manual : textless), "saved pixels changed");
