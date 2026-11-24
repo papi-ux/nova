@@ -1,10 +1,10 @@
 {
   "upstream_repository": "papi-ux/polaris",
-  "upstream_commit": "a627cc3b22d3c1117da1213936c24fddee0540ea",
+  "upstream_commit": "db4369cf06a4e914ba840364517e5b75475ca2b3",
   "upstream_schema": "docs/nova-contract.json",
-  "schema_sha256": "dc3976b369c42b268e1e9de28eeb98c0c1f1069223a3052c7d915abdc4d8a6b5",
+  "schema_sha256": "675803ef2c6c212c1211c85ea64f9ff9fb2611394e47d870489c0314702d9078",
   "upstream_generator": "scripts/generate-polaris-contract.py",
   "generator_sha256": "58ccdbdf8f9e8fd1f45c379345f311d0693a9114edabab76d5d99adb7054013e",
   "nova_driver": "tools/generate-nova-polaris-contract.py",
-  "scope": "Optional ordinary game poster availability for Android and Deck (Nova #515 and #512); all declared consumers preserved"
+  "scope": "Deck reads the existing Steam Big Picture identity for utility artwork in the ordinary and Space game views (Nova #512)."
 }

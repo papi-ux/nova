@@ -734,6 +734,7 @@
               "source",
               "space",
               "steam_appid",
+              "steam_big_picture",
               "steam_launch",
               "steam_lifecycle"
             ]
@@ -1079,6 +1080,7 @@
               "source",
               "space",
               "steam_appid",
+              "steam_big_picture",
               "steam_launch",
               "steam_lifecycle"
             ]
@@ -1352,6 +1354,7 @@
               "source",
               "space",
               "steam_appid",
+              "steam_big_picture",
               "steam_launch",
               "steam_lifecycle"
             ]
