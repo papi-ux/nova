@@ -132,13 +132,13 @@ class MediaCodecDecoderRenderer(
             val now = System.nanoTime()
             val immediate = preferLowerDelays && frameTimeNanos <= now + 300_000L
             if (immediate) {
-                videoDecoder!!.releaseOutputBuffer(bufferIndex, true)
+                renderOutputBuffer(bufferIndex, null)
             } else {
-                videoDecoder!!.releaseOutputBuffer(bufferIndex, frameTimeNanos)
+                renderOutputBuffer(bufferIndex, frameTimeNanos)
             }
         } catch (_: Throwable) {
             try {
-                videoDecoder!!.releaseOutputBuffer(bufferIndex, true)
+                renderOutputBuffer(bufferIndex, null)
             } catch (_: Throwable) {
             }
         }
@@ -148,8 +148,40 @@ class MediaCodecDecoderRenderer(
         if (preferLowerDelays) {
             releaseWithPolicy(bufferIndex, System.nanoTime())
         } else {
-            videoDecoder!!.releaseOutputBuffer(bufferIndex, timestampNs)
+            renderOutputBuffer(bufferIndex, timestampNs)
         }
+    }
+
+    /**
+     * Shows a decoded frame, at [timestampNs] or as soon as possible when null: straight into the
+     * stream's surface, or into the upscaler's texture with the time it was meant to show (#352).
+     * While an upscaler waits for the decoder to restart without it, the frame is dropped rather than
+     * handed to an upscaler that has stopped drawing.
+     */
+    private fun renderOutputBuffer(bufferIndex: Int, timestampNs: Long?): Boolean {
+        if (!upscalers.installed) {
+            if (timestampNs == null) {
+                videoDecoder!!.releaseOutputBuffer(bufferIndex, true)
+            } else {
+                videoDecoder!!.releaseOutputBuffer(bufferIndex, timestampNs)
+            }
+            return true
+        }
+        val upscaler = upscalers.active
+        if (upscaler == null) {
+            videoDecoder!!.releaseOutputBuffer(bufferIndex, false)
+            return false
+        }
+        val releasedNs = upscaler.frameReleased(timestampNs ?: System.nanoTime())
+        try {
+            videoDecoder!!.releaseOutputBuffer(bufferIndex, releasedNs)
+        } catch (e: Throwable) {
+            // A frame the decoder never handed over is not one the upscaler is waiting for: its age
+            // must not read as the upscaler falling behind.
+            upscaler.releaseFailed(releasedNs)
+            throw e
+        }
+        return true
     }
 
     private fun dropFrame(bufferIndex: Int, intentional: Boolean = false) {
@@ -261,6 +293,21 @@ class MediaCodecDecoderRenderer(
     override val activeDecoderName: String
         get() = activeDecoderNameValue
     private var renderTarget: Surface? = null
+
+    /**
+     * Whether Game sized this session's buffer for client upscaling (#352). Set before the stream
+     * starts, and only after the surface was given the size it names; left as never asked otherwise.
+     */
+    @Volatile
+    var upscalingDecision: MediaCodecUpscalerPolicy.Decision = MediaCodecUpscalerPolicy.Decision.notRequested()
+
+    /** Which surface the decoder writes into, and when an upscaler may be let go (#352). */
+    private val upscalers = MediaCodecUpscalerRoute<Surface>()
+    private var lastUpscalerCheckNs = 0L
+
+    /** The pending restart is the upscaler's expected fallback, not a codec fault (#352): for its log line. */
+    @Volatile
+    private var upscalerFallbackRestart = false
 
     @Volatile
     private var stopping = false
@@ -853,7 +900,32 @@ class MediaCodecDecoderRenderer(
             ).append('\n')
         }
         sb.append(context.getString(R.string.perf_overlay_dectime, decodeTimeMs))
+        upscalerPerfText()?.let { sb.append('\n').append(it) }
         return sb.toString()
+    }
+
+    /** #352: whether client upscaling is in use, and why not, once the player has chosen it. */
+    private fun upscalerPerfText(): String? {
+        if (prefs.mediaCodecUpscaling == MediaCodecUpscalerPolicy.Mode.OFF) return null
+        val decision = upscalingDecision
+        val upscaler = upscalers.active as? MediaCodecGlesUpscaler
+        if (upscaler != null) {
+            val active = context.getString(
+                R.string.perf_overlay_mediacodec_upscaling_active,
+                decision.mode.label,
+                "${decision.frameWidth}x${decision.frameHeight}",
+                "${decision.bufferWidth}x${decision.bufferHeight}",
+            )
+            val handoverMs = upscaler.handoverToGpuDoneMs
+            if (handoverMs < 0) return active
+            return active + '\n' + context.getString(
+                R.string.perf_overlay_mediacodec_upscaling_handover,
+                handoverMs,
+                upscaler.framesSuperseded,
+            )
+        }
+        val reason = MediaCodecUpscalerPolicy.reasonText(decision.reason, upscalers.fallback) ?: return null
+        return context.getString(R.string.perf_overlay_mediacodec_upscaling_direct, context.getString(reason))
     }
 
     @Volatile
@@ -910,7 +982,7 @@ class MediaCodecDecoderRenderer(
 
     override fun sourceTimeReport(): SourceTimeReport {
         val active = sourceTimeActive
-        val observing = !USE_FRAME_RENDER_TIME && active && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+        val observing = !USE_FRAME_RENDER_TIME && active && !upscalers.installed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
         return SourceTimeReport(
             renderer = SourceTimeReport.RENDERER_MEDIACODEC,
             connectionGeneration = sourceConnectionGeneration,
@@ -990,10 +1062,11 @@ class MediaCodecDecoderRenderer(
             }
         }
         val shown = decision.release ?: return
+        var releasedToSurface = false
         val submitted = try {
             // Only under the epoch it was aimed at: a reset after the decision drops it instead (W34 D2).
             presenter.submit(shown, sourceSurfaceGeneration, sourceDecoderGeneration) {
-                videoDecoder!!.releaseOutputBuffer(shown.index, decision.releaseAtNs)
+                releasedToSurface = renderOutputBuffer(shown.index, decision.releaseAtNs)
             }
         } catch (_: IllegalStateException) {
             try {
@@ -1013,9 +1086,10 @@ class MediaCodecDecoderRenderer(
             }
             return
         }
+        if (!releasedToSurface) return
         lastRenderedFrameTimeNanos = decision.releaseAtNs
         activeWindowVideoStats.totalFramesRendered++
-        presentFeedback.released(shown.ptsUs, decision.releaseAtNs, vsyncPeriodNs)
+        if (!upscalers.installed) presentFeedback.released(shown.ptsUs, decision.releaseAtNs, vsyncPeriodNs)
     }
 
     /** API 33+ vsync with frame timelines; returns false to stop being called. */
@@ -1103,7 +1177,19 @@ class MediaCodecDecoderRenderer(
 
         LimeLog.info("Configuring with format: $format")
 
-        videoDecoder!!.configure(format, renderTarget, null, 0)
+        // The upscaler's texture while it draws, the stream's own surface once no upscaler holds it, and
+        // nothing at all while an upscaler's release of it is unconfirmed (#352).
+        val outputSurface = when (val output = upscalers.outputForDecoder(renderTarget)) {
+            is MediaCodecUpscalerRoute.DecoderOutput.Texture -> output.surface
+            is MediaCodecUpscalerRoute.DecoderOutput.Direct -> {
+                if (output.afterRelease) {
+                    LimeLog.info("MediaCodec upscaler: stream surface release confirmed; the decoder writes directly")
+                }
+                output.surface
+            }
+            MediaCodecUpscalerRoute.DecoderOutput.Unreleased -> throw MediaCodecUpscalerRoute.UnreleasedOutputException()
+        }
+        videoDecoder!!.configure(format, outputSurface, null, 0)
 
         try {
             applySurfaceFrameRate(renderTarget, targetFps)
@@ -1132,6 +1218,22 @@ class MediaCodecDecoderRenderer(
 
         videoDecoder!!.setVideoScalingMode(MediaCodec.VIDEO_SCALING_MODE_SCALE_TO_FIT)
         videoDecoder!!.start()
+
+        // A codec callback on the upscaler texture measures handoff, not the stream window.
+        if (!USE_FRAME_RENDER_TIME && sourceTimeActive && !upscalers.installed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            // Observe: how the render callbacks line up with the refreshes the scheduler asked for.
+            // No timing decision reads it until a device receipt says it can be trusted; the only
+            // use is to tell the scheduler a release is no longer in flight.
+            videoDecoder!!.setOnFrameRenderedListener(
+                { _, presentationTimeUs, renderTimeNanos ->
+                    presentFeedback.rendered(presentationTimeUs, renderTimeNanos)
+                    // W26 F6: a rendered frame is no longer in flight. This can only open the
+                    // one-release gate early; it never moves a target, a delay or a reserve.
+                    sourceTimePresenter?.onRendered(presentationTimeUs)
+                },
+                null,
+            )
+        }
 
         try {
             val inF = videoDecoder!!.inputFormat
@@ -1173,6 +1275,8 @@ class MediaCodecDecoderRenderer(
             if (!configured && videoDecoder != null) {
                 videoDecoder!!.release()
                 videoDecoder = null
+                // Only once that release has returned (#352).
+                upscalers.decoderDetached()
             }
         }
         return configured
@@ -1247,29 +1351,21 @@ class MediaCodecDecoderRenderer(
                 prefs.enableUltraLowLatency,
                 tryNumber,
             )
-            if (tryConfigureDecoder(selectedDecoderInfo, mediaFormat, !newFormat && throwOnCodecError)) {
+            if (tryConfigureDecoder(selectedDecoderInfo, mediaFormat, !newFormat && throwOnCodecError && !upscalers.installed)) {
                 break
+            }
+
+            // A decoder can refuse a texture's surface where it takes the window's: the same format
+            // again, writing directly (#352).
+            if (upscalers.installed) {
+                fallBackToDirect(MediaCodecUpscalerPolicy.Fallback.CONFIGURE_FAILED)
+                continue
             }
 
             if (!newFormat) {
                 return -5
             }
             tryNumber++
-        }
-
-        if (!USE_FRAME_RENDER_TIME && sourceTimeActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            // Observe: how the render callbacks line up with the refreshes the scheduler asked for.
-            // No timing decision reads it until a device receipt says it can be trusted; the only
-            // use is to tell the scheduler a release is no longer in flight.
-            videoDecoder!!.setOnFrameRenderedListener(
-                { _, presentationTimeUs, renderTimeNanos ->
-                    presentFeedback.rendered(presentationTimeUs, renderTimeNanos)
-                    // W26 F6: a rendered frame is no longer in flight. This can only open the
-                    // one-release gate early; it never moves a target, a delay or a reserve.
-                    sourceTimePresenter?.onRendered(presentationTimeUs)
-                },
-                null,
-            )
         }
 
         if (USE_FRAME_RENDER_TIME && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -1316,7 +1412,142 @@ class MediaCodecDecoderRenderer(
         LimeLog.info("Nova: frame pacing mode=" + prefs.framePacing + " preferLowerDelays=" + preferLowerDelays)
         configureSourceTime(redrawRate)
 
-        return initializeDecoder(false)
+        setupUpscaler()
+        if (upscalers.outputUnreleased) {
+            // A failed upscaler may still hold the stream's surface: no decoder may take it (#352).
+            LimeLog.severe("MediaCodec upscaler: stream surface not confirmed released; failing setup")
+            return MediaCodecUpscalerPolicy.ERROR_OUTPUT_UNRELEASED
+        }
+        val result = try {
+            initializeDecoder(false)
+        } catch (_: MediaCodecUpscalerRoute.UnreleasedOutputException) {
+            LimeLog.severe("MediaCodec upscaler: stream surface not confirmed released; failing setup")
+            return MediaCodecUpscalerPolicy.ERROR_OUTPUT_UNRELEASED
+        }
+        if (result != 0) {
+            // No decoder writes into anything, so nothing holds the upscaler's texture.
+            upscalers.close()
+        }
+        return result
+    }
+
+    /** #352: builds the upscaler an eligible session asked for, or records why the stream stays direct. */
+    private fun setupUpscaler() {
+        val decision = upscalingDecision
+        if (decision.requested && !stopping && !upscalers.installed) {
+            val refusal = MediaCodecUpscalerPolicy.admit(decision, videoFormat, initialWidth, initialHeight, invertResolution)
+            val target = renderTarget
+            if (refusal != null) {
+                upscalers.refuse(refusal)
+            } else if (target == null) {
+                upscalers.refuse(MediaCodecUpscalerPolicy.Fallback.INIT_FAILED)
+            } else {
+                val panelHz = runCatching {
+                    @Suppress("DEPRECATION")
+                    activity.windowManager.defaultDisplay.refreshRate
+                }.getOrDefault(60f)
+                val upscaler = MediaCodecGlesUpscaler.create(
+                    context.assets,
+                    target,
+                    decision,
+                    getPreferredColorSpace(),
+                    MediaCodecUpscalerHealth(refreshRate, Math.round(panelHz)),
+                    requirePresentationTime = sourceTimeActive,
+                )
+                // Installed even when it failed: it may have taken the stream's surface, and only its
+                // confirmed close gives that back. Nothing is attached yet, so a failed one closes now.
+                upscalers.install(upscaler)
+                upscaler.failure?.let { upscalers.requestFallback(it) }
+            }
+        }
+        if (prefs.mediaCodecUpscaling != MediaCodecUpscalerPolicy.Mode.OFF) {
+            LimeLog.info(
+                MediaCodecUpscalerPolicy.describe(
+                    decision, upscalers.active != null, upscalers.fallback, upscalers.outputUnreleased,
+                ),
+            )
+        }
+    }
+
+    /**
+     * #352, inside a quiesced recovery: an upscaler's hold on the stream's surface could not be confirmed
+     * released, so no decoder may write into it. The decoder stays unconfigured and the session ends
+     * with an error, rather than claiming a fallback that could put two producers on one surface.
+     */
+    private fun endSessionForUnreleasedOutput() {
+        LimeLog.severe("MediaCodec upscaler: stream surface not confirmed released; ending the session")
+        stopping = true
+        codecRecoveryType.set(CR_RECOVERY_TYPE_NONE)
+        MoonBridge.bridgeClConnectionTerminated(MediaCodecUpscalerPolicy.ERROR_OUTPUT_UNRELEASED)
+    }
+
+    /**
+     * #352: stops upscaling for [reason] for the rest of the session. A decoder writing into the
+     * upscaler's texture is restarted, like an HDR change: an expected restart, not a crash recovery. It
+     * writes into the stream's own surface only once the upscaler's release of it is confirmed;
+     * otherwise the session ends ([endSessionForUnreleasedOutput]).
+     */
+    private fun fallBackToDirect(reason: MediaCodecUpscalerPolicy.Fallback) {
+        val upscaler = upscalers.active as? MediaCodecGlesUpscaler
+        if (upscaler != null) {
+            LimeLog.warning(
+                "MediaCodec upscaler: stopping ($reason) after ${upscaler.framesDrawn} frames drawn, " +
+                    "${upscaler.framesSuperseded} replaced; direct output once its release is confirmed",
+            )
+        }
+        if (upscalers.requestFallback(reason)) {
+            codecRecoveryAttempts = 0
+            upscalerFallbackRestart = true
+            if (!codecRecoveryType.compareAndSet(CR_RECOVERY_TYPE_NONE, CR_RECOVERY_TYPE_RESTART)) {
+                codecRecoveryType.compareAndSet(CR_RECOVERY_TYPE_FLUSH, CR_RECOVERY_TYPE_RESTART)
+            }
+        }
+    }
+
+    /** #352, on the renderer thread: a stall check now and then, and a failure turned into a fallback. */
+    private fun pollUpscaler() {
+        val upscaler = upscalers.active ?: return
+        val nowNs = System.nanoTime()
+        if (nowNs - lastUpscalerCheckNs >= UPSCALER_CHECK_INTERVAL_NS) {
+            lastUpscalerCheckNs = nowNs
+            upscaler.checkHealth(nowNs)
+        }
+        upscaler.failure?.let(::fallBackToDirect)
+    }
+
+    /**
+     * INFO_OUTPUT_FORMAT_CHANGED from either dequeue, the regular one or the low-delay drain: counted,
+     * logged, and checked against the upscaler (#352).
+     */
+    private fun onOutputFormatChanged() {
+        activeWindowVideoStats.outputFormatChanges++
+        LimeLog.info("Output format changed")
+        outputFormat = videoDecoder!!.outputFormat
+        LimeLog.info("New output format: $outputFormat")
+        checkUpscalerOutputFormat(outputFormat!!)
+    }
+
+    /** #352: a decoder output format the upscaler cannot take sends the stream back to direct output. */
+    private fun checkUpscalerOutputFormat(format: MediaFormat) {
+        if (upscalers.active == null) return
+        fun integer(key: String): Int? = if (format.containsKey(key)) format.getInteger(key) else null
+        val decision = upscalingDecision
+        val (width, height) = MediaCodecUpscalerPolicy.visibleSize(
+            integer(MediaFormat.KEY_WIDTH) ?: 0,
+            integer(MediaFormat.KEY_HEIGHT) ?: 0,
+            integer("crop-left"),
+            integer("crop-top"),
+            integer("crop-right"),
+            integer("crop-bottom"),
+        )
+        MediaCodecUpscalerPolicy.outputFormatRefusal(
+            decision.frameWidth,
+            decision.frameHeight,
+            width,
+            height,
+            integer(MediaFormat.KEY_COLOR_TRANSFER),
+            integer(MediaFormat.KEY_COLOR_FORMAT),
+        )?.let(::fallBackToDirect)
     }
 
     private fun doCodecRecoveryIfRequired(quiescenceFlag: Int): Boolean {
@@ -1343,6 +1574,7 @@ class MediaCodecDecoderRenderer(
                     LimeLog.warning("Flushing decoder")
                     try {
                         videoDecoder!!.flush()
+                        upscalers.active?.decoderFlushed()
                         codecRecoveryType.set(CR_RECOVERY_TYPE_NONE)
                     } catch (e: IllegalStateException) {
                         e.printStackTrace()
@@ -1356,11 +1588,23 @@ class MediaCodecDecoderRenderer(
                 }
 
                 if (codecRecoveryType.get() == CR_RECOVERY_TYPE_RESTART) {
-                    LimeLog.warning("Trying to restart decoder after CodecException")
+                    LimeLog.warning(
+                        if (upscalerFallbackRestart) {
+                            "Restarting decoder for direct output after the upscaler stopped (expected, not a codec fault)"
+                        } else {
+                            "Trying to restart decoder after CodecException"
+                        },
+                    )
+                    upscalerFallbackRestart = false
                     try {
                         videoDecoder!!.stop()
+                        upscalers.decoderDetached()
+                        // Frames released before the stop are no longer owed to the upscaler (#352).
+                        upscalers.active?.decoderFlushed()
                         configureAndStartDecoder(configuredFormat!!)
                         codecRecoveryType.set(CR_RECOVERY_TYPE_NONE)
+                    } catch (_: MediaCodecUpscalerRoute.UnreleasedOutputException) {
+                        endSessionForUnreleasedOutput()
                     } catch (e: IllegalArgumentException) {
                         e.printStackTrace()
                         stopping = true
@@ -1377,8 +1621,12 @@ class MediaCodecDecoderRenderer(
                     LimeLog.warning("Trying to reset decoder after CodecException")
                     try {
                         videoDecoder!!.reset()
+                        upscalers.decoderDetached()
+                        upscalers.active?.decoderFlushed()
                         configureAndStartDecoder(configuredFormat!!)
                         codecRecoveryType.set(CR_RECOVERY_TYPE_NONE)
+                    } catch (_: MediaCodecUpscalerRoute.UnreleasedOutputException) {
+                        endSessionForUnreleasedOutput()
                     } catch (e: IllegalArgumentException) {
                         e.printStackTrace()
                         stopping = true
@@ -1391,6 +1639,8 @@ class MediaCodecDecoderRenderer(
                 if (codecRecoveryType.get() == CR_RECOVERY_TYPE_RESET) {
                     LimeLog.warning("Trying to recreate decoder after CodecException")
                     videoDecoder!!.release()
+                    upscalers.decoderDetached()
+                    upscalers.active?.decoderFlushed()
 
                     try {
                         val err = initializeDecoder(true)
@@ -1398,6 +1648,8 @@ class MediaCodecDecoderRenderer(
                             throw IllegalStateException("Decoder reset failed: $err")
                         }
                         codecRecoveryType.set(CR_RECOVERY_TYPE_NONE)
+                    } catch (_: MediaCodecUpscalerRoute.UnreleasedOutputException) {
+                        endSessionForUnreleasedOutput()
                     } catch (e: IllegalArgumentException) {
                         e.printStackTrace()
                         stopping = true
@@ -1616,24 +1868,25 @@ class MediaCodecDecoderRenderer(
             val tmpInfo = BufferInfo()
             var lastOutputNs = System.nanoTime()
             while (!stopping) {
+                pollUpscaler()
                 if (preferLowerDelays && prefs.framePacing != PreferenceConfiguration.FRAME_PACING_BALANCED) {
                     try {
-                        var idx = videoDecoder!!.dequeueOutputBuffer(tmpInfo, 0)
-                        var last = -1
                         var lastPtsUs = -1L
-
-                        while (idx >= 0) {
-                            if (last >= 0) {
+                        // A format change met here gets the same handling as in the regular dequeue (#352).
+                        val last = MediaCodecUpscalerDrain.newest(
+                            dequeue = { videoDecoder!!.dequeueOutputBuffer(tmpInfo, 0) },
+                            onBuffer = {
+                                lastPtsUs = tmpInfo.presentationTimeUs
+                                takeSourceRecord(lastPtsUs)
+                            },
+                            onFormatChanged = ::onOutputFormatChanged,
+                            drop = { index ->
                                 try {
-                                    dropFrame(last, intentional = true)
+                                    dropFrame(index, intentional = true)
                                 } catch (_: Throwable) {
                                 }
-                            }
-                            last = idx
-                            lastPtsUs = tmpInfo.presentationTimeUs
-                            takeSourceRecord(lastPtsUs)
-                            idx = videoDecoder!!.dequeueOutputBuffer(tmpInfo, 0)
-                        }
+                            },
+                        )
 
                         if (last >= 0) {
                             val nowNs = System.nanoTime()
@@ -1787,12 +2040,7 @@ class MediaCodecDecoderRenderer(
                             MediaCodec.INFO_TRY_AGAIN_LATER -> {
                                 activeWindowVideoStats.decoderStarvationEvents++
                             }
-                            MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                                activeWindowVideoStats.outputFormatChanges++
-                                LimeLog.info("Output format changed")
-                                outputFormat = videoDecoder!!.outputFormat
-                                LimeLog.info("New output format: $outputFormat")
-                            }
+                            MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> onOutputFormatChanged()
                         }
                     }
                 } catch (e: IllegalStateException) {
@@ -1891,6 +2139,10 @@ class MediaCodecDecoderRenderer(
             return
         }
 
+        // The stream's surface is about to go: the upscaler stops drawing into it now, and keeps its
+        // texture for the decoder until cleanup releases the decoder (#352).
+        upscalers.detachOutput()
+
         forgetSourceTimeRecords()
         // Queued indices are abandoned, not released: the codec is about to stop and release
         // reclaims them, and calling into it from here would race its teardown.
@@ -1951,9 +2203,22 @@ class MediaCodecDecoderRenderer(
     override fun cleanup() {
         forgetSourceTimeRecords()
         videoDecoder!!.release()
+        // Only once that release has returned does nothing write into the upscaler's texture (#352). A
+        // release that throws leaves the upscaler as it is, since its texture may still be written.
+        upscalers.decoderDetached()
+        (upscalers.active as? MediaCodecGlesUpscaler)?.let {
+            LimeLog.info("MediaCodec upscaler: ${it.framesDrawn} frames drawn, ${it.framesSuperseded} replaced")
+        }
+        if (!upscalers.close()) {
+            LimeLog.warning("MediaCodec upscaler: stream surface release still unconfirmed at cleanup; its teardown stays queued")
+        }
     }
 
     override fun setHdrMode(enabled: Boolean, hdrMetadata: ByteArray?) {
+        // This path only ever writes an 8-bit SDR buffer (#352).
+        if (enabled && upscalers.active != null) {
+            fallBackToDirect(MediaCodecUpscalerPolicy.Fallback.HDR_MODE)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             if (currentHdrMetadata != null && (!enabled || hdrMetadata == null)) {
                 currentHdrMetadata = null
@@ -2644,6 +2909,8 @@ class MediaCodecDecoderRenderer(
         private const val EXCEPTION_REPORT_DELAY_MS = 3000
 
         private const val OUTPUT_BUFFER_QUEUE_LIMIT = 2
+
+        private const val UPSCALER_CHECK_INTERVAL_NS = 50_000_000L
 
         private const val ENQUEUE_MAP_MAX_ENTRIES = 256
 

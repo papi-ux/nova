@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nova_setting_origin_game">this game’s Play Setup</string>
+    <string name="nova_setting_origin_rule">%1$s, selected by rule %2$d</string>
+    <string name="nova_setting_origin_profile">Settings Profile: %1$s</string>
+    <string name="nova_setting_origin_device">this device’s settings, including defaults unless changed</string>
+    <string name="nova_setting_origin_tier">the %1$s picture preset for this device, selected in %2$s</string>
+    <string name="nova_setting_origin_metered">one quarter of the bitrate from %1$s (metered default)</string>
+    <string name="nova_setting_origin_requested">Requested: %1$s</string>
+    <string name="nova_setting_origin_host">Last host check: %1$s%2$s</string>
+    <string name="nova_setting_origin_host_before_override">Earlier host check: %1$s%2$s. This game’s choice replaces it at launch.</string>
+    <string name="nova_setting_origin_device_adjusted">%1$s, adjusted by this device’s support check</string>
+    <string name="nova_setting_origin_normalized"> · adjusted to a supported value</string>
+    <string name="nova_setting_origin_locked"> · locked for this launch</string>
+    <string name="nova_setting_origin_host_unknown">Host value not confirmed</string>
+    <string name="nova_setting_origin_detail">From %1$s. %2$s</string>
+    <string name="nova_setting_origin_resolution">Resolution source</string>
+    <string name="nova_setting_origin_fps">Frame rate source</string>
+    <string name="nova_setting_origin_bitrate">Bitrate source</string>
+    <string name="nova_setting_origin_hdr">Dynamic range source</string>
+    <string name="nova_setting_origin_codec">Codec source</string>
+    <string name="nova_setting_origin_title">Where settings come from</string>
+    <string name="nova_setting_origin_caption">See saved sources, this game’s choices and the host’s answer.</string>
+    <string name="nova_setting_origin_open">View details</string>
+    <string name="nova_setting_origin_limit">Saved sources describe the inputs to this preview. Device checks and launch limits can adjust requests. The host is checked again when you play; this page changes nothing.</string>
+</resources>

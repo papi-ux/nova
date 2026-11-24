@@ -252,6 +252,10 @@ private val doctorTelemetry:NovaHudSessionStats = NovaHudSessionStats()
 // older Game's late publication. Its own client-only accumulator, beside Doctor's, never replaces it.
 private val streamRecapGeneration:Long = com.papi.nova.diagnostics.NovaStreamRecapStore.process.begin()
 private val streamRecap = com.papi.nova.diagnostics.NovaStreamRecap.Accumulator(streamRecapGeneration)
+private val networkEvidence = com.papi.nova.diagnostics.NovaNetworkEvidence.Tracker()
+private val wifiReadPending = java.util.concurrent.atomic.AtomicBoolean(false)
+private var wifiReadAt = -5_000L
+private var wifiReadEpoch = 0L
 private var streamRecapEnd:com.papi.nova.diagnostics.NovaStreamRecap.End = com.papi.nova.diagnostics.NovaStreamRecap.End.UNKNOWN
 private var streamRecapErrorCode:Int? = null
  var configuredHudTargetFps:Float = 0f
@@ -2108,15 +2112,26 @@ var vh:Int = if ((prefConfig != null && prefConfig!!.height > 0)) prefConfig!!.h
                 val sgsrScaler = runCatching {
                     com.papi.nova.binding.video.PyroWaveScalerPolicy.forSession(this, prefConfig!!, willStreamHdr, displayWidth, displayHeight)
                 }.getOrDefault(com.papi.nova.binding.video.PyroWaveScalerPolicy.Decision.notRequested())
+                // #352: client upscaling of a MediaCodec stream asks for the same output-size buffer in the
+                // same situations. It never applies to PyroWave, and a decision that cannot be read asks for nothing.
+                val mediaCodecUpscaling = runCatching {
+                    com.papi.nova.binding.video.MediaCodecUpscalerPolicy.forSession(this, prefConfig!!, willStreamHdr, displayWidth, displayHeight)
+                }.getOrDefault(com.papi.nova.binding.video.MediaCodecUpscalerPolicy.Decision.notRequested())
 if (sgsrScaler.requested)
 {
 vw = sgsrScaler.bufferWidth
 vh = sgsrScaler.bufferHeight
 }
+else if (mediaCodecUpscaling.requested)
+{
+vw = mediaCodecUpscaling.bufferWidth
+vh = mediaCodecUpscaling.bufferHeight
+}
 try
 {
 streamSurfaceView!!.getHolder().setFixedSize(vw, vh)
 (decoderRenderer as? com.papi.nova.binding.video.PyroWaveDecoderRenderer)?.scalerDecision = sgsrScaler
+(decoderRenderer as? MediaCodecDecoderRenderer)?.upscalingDecision = mediaCodecUpscaling
 }
 catch (ignored:Throwable) {}
 
@@ -5858,12 +5873,15 @@ stopPolarisLiveSessionStatusRefresh()
 doctorTelemetryUploadGate.invalidate()
 frameSubmissionEpochBinding.retire()
 runtimeTasks.cancel("NovaDoctorTelemetry")
+wifiReadEpoch++
+runtimeTasks.cancel("NovaWifiFacts")
  // Raw Doctor sampling runs independently of HUD visibility.
 val summary:Map<String, Any> = doctorTelemetry.summary()
 com.papi.nova.LimeLog.info("Nova: observational session summary " + NovaHudSessionSummaryLog.format(summary))
 // The recap freezes what was already accumulated; nothing of the stream is read after teardown.
 streamRecap.finish(streamRecapEnd, streamRecapErrorCode, android.os.SystemClock.elapsedRealtime(),
-    com.papi.nova.diagnostics.NovaDiagnostics.utcTimestamp())?.let(com.papi.nova.diagnostics.NovaStreamRecapStore.process::publish)
+    com.papi.nova.diagnostics.NovaDiagnostics.utcTimestamp(), networkEvidence.snapshot(android.os.SystemClock.elapsedRealtime(), historical = true))
+    ?.let(com.papi.nova.diagnostics.NovaStreamRecapStore.process::publish)
 novaHud?.dismiss()
 novaHud = null
 syncPerfTextWanted()
@@ -5924,11 +5942,12 @@ override fun stageFailed(stage:String, portFlags:Int, errorCode:Int):Boolean {
 // handshake (error 503)" and a list of firewall ports sent someone to fix a network that worked;
 // Mirror Desktop with PyroWave can be refused when a KDE HDR desktop cannot be read.
 val hostAnswered = errorCode == RTSP_SERVICE_UNAVAILABLE
+val localUpscalerFailure = errorCode == com.papi.nova.binding.video.MediaCodecUpscalerPolicy.ERROR_OUTPUT_UNRELEASED
  // Perform a connection test if the failure could be due to a blocked port
         // This does network I/O, so don't do it on the main thread. Not for a host that answered:
         // the outside test has nothing to say about it, and its "blocking Nova" sentence under the
         // host's refusal sent people to their network (XR4).
-        var portTestResult:Int = if (hostAnswered) MoonBridge.ML_TEST_RESULT_INCONCLUSIVE else MoonBridge.testClientConnectivity(ServerHelper.CONNECTION_TEST_SERVER, 443, portFlags)
+        var portTestResult:Int = if (hostAnswered || localUpscalerFailure) MoonBridge.ML_TEST_RESULT_INCONCLUSIVE else MoonBridge.testClientConnectivity(ServerHelper.CONNECTION_TEST_SERVER, 443, portFlags)
 
 if (errorCode == 0 && portFlags != 0 && (portTestResult == MoonBridge.ML_TEST_RESULT_INCONCLUSIVE || portTestResult == 0))
 {
@@ -5980,10 +5999,12 @@ if (errorCode == 0 && portFlags == 0 && !givenUpWith.isNullOrBlank())
 {
 dialogText = givenUpWith
 }
+if (localUpscalerFailure) dialogText = getString(R.string.nova_upscaler_output_unreleased)
 
 when (errorCode) {
 403 -> {
-dialogText += "\n\n" + getResources().getString(R.string.error_msg_permission_denied) + " (" + getResources().getString(R.string.permission_launch_app) + ")"
+dialogText += "\n\n" + (com.papi.nova.ui.novaHostPermissionRefusalMessage(this@Game, conn?.permissionAttempt)
+    ?: (getResources().getString(R.string.error_msg_permission_denied) + " (" + getResources().getString(R.string.permission_launch_app) + ")"))
 }
 -408 -> {
 dialogText += "\n\n" + getResources().getString(R.string.error_msg_timeout)
@@ -5996,7 +6017,7 @@ else -> {
  // Not when the refusal was about the codec. The ports are reported for whatever the handshake
                     // happened to be using, and listing them under a sentence that just said the network is
                     // fine sends someone to open ports that are already open.
-                    if (portFlags != 0 && errorCode != MoonBridge.ML_ERROR_PYROWAVE_PROFILE_UNAVAILABLE && !hostAnswered)
+                    if (portFlags != 0 && errorCode != MoonBridge.ML_ERROR_PYROWAVE_PROFILE_UNAVAILABLE && !hostAnswered && !localUpscalerFailure)
 {
 dialogText += ("\n\n" + getResources().getString(R.string.check_ports_msg) + "\n" +
 MoonBridge.stringifyPortFlags(portFlags, "\n"))
@@ -6085,10 +6106,11 @@ finish()
 }
 }
 override fun connectionTerminated(errorCode:Int) {
+val localUpscalerFailure = errorCode == com.papi.nova.binding.video.MediaCodecUpscalerPolicy.ERROR_OUTPUT_UNRELEASED
  // Perform a connection test if the failure could be due to a blocked port
         // This does network I/O, so don't do it on the main thread.
-        var portFlags:Int = MoonBridge.getPortFlagsFromTerminationErrorCode(errorCode)
-var portTestResult:Int = MoonBridge.testClientConnectivity(ServerHelper.CONNECTION_TEST_SERVER, 443, portFlags)
+        var portFlags:Int = if (localUpscalerFailure) 0 else MoonBridge.getPortFlagsFromTerminationErrorCode(errorCode)
+var portTestResult:Int = if (localUpscalerFailure) MoonBridge.ML_TEST_RESULT_INCONCLUSIVE else MoonBridge.testClientConnectivity(ServerHelper.CONNECTION_TEST_SERVER, 443, portFlags)
 
 runOnUiThread(object : Runnable {
 override fun run() {
@@ -6125,6 +6147,7 @@ if (portTestResult != MoonBridge.ML_TEST_RESULT_INCONCLUSIVE && portTestResult !
 else
 {
 when (errorCode) {
+com.papi.nova.binding.video.MediaCodecUpscalerPolicy.ERROR_OUTPUT_UNRELEASED -> message = getString(R.string.nova_upscaler_output_unreleased)
 MoonBridge.ML_ERROR_NO_VIDEO_TRAFFIC -> message = getResources().getString(R.string.no_video_received_error)
 
 MoonBridge.ML_ERROR_NO_VIDEO_FRAME -> message = getResources().getString(R.string.no_frame_received_error)
@@ -6642,6 +6665,10 @@ novaResilienceManager?.onReconnectSuccess()
 }
 doctorTelemetry.recordPerfSample(sample)
 streamRecap.accept(sample, android.os.SystemClock.elapsedRealtime())
+if (sampleApi === novaApiClient && sampleConnection === conn && connected && isStreamActive && !isFinishing && !isDestroyed) {
+networkEvidence.accept(sample, android.os.SystemClock.elapsedRealtime())
+pollWifiFacts()
+}
 latestControlRttMs = sample.rttMs
 uploadDoctorSample(sample, sampleFrameSubmission)
                 if (novaHud != null && novaHud!!.isShowing)
@@ -6652,6 +6679,23 @@ updateCompanionCommandDeck()
 }
 })
 }
+// Five-second, single-flight descriptive sampling; no binder/network work on the render thread.
+private fun pollWifiFacts() {
+val now = android.os.SystemClock.elapsedRealtime()
+if (now - wifiReadAt < 5_000L || !wifiReadPending.compareAndSet(false, true)) return
+wifiReadAt = now
+val epoch = wifiReadEpoch
+launchRuntimeIo("NovaWifiFacts") {
+try {
+val facts = com.papi.nova.diagnostics.NovaWifiFacts.read(this@Game)
+runtimeTasks.runOnMainIfActive {
+if (epoch == wifiReadEpoch && connected && isStreamActive)
+    networkEvidence.link(facts, android.os.SystemClock.elapsedRealtime())
+}
+} finally { wifiReadPending.set(false) }
+}
+}
+
 override fun onUsbPermissionPromptStarting() {
  // Disable PiP auto-enter while the USB permission prompt is on-screen. This prevents
         // us from entering PiP while the user is interacting with the OS permission dialog.
@@ -7555,7 +7599,8 @@ return com.papi.nova.diagnostics.NovaMomentReport.capture(
     requestedFps = prefConfig.fps,
     requestedBitrateKbps = configuredStreamBitrateKbps,
     requestedCodec = prefConfig.videoFormat?.name ?: "",
-    sample = sample)
+    sample = sample,
+    networkEvidence = networkEvidence.snapshot(android.os.SystemClock.elapsedRealtime()))
 }
 
 /**

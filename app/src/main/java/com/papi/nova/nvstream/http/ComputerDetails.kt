@@ -1,5 +1,6 @@
 package com.papi.nova.nvstream.http
 
+import com.papi.nova.hosts.NovaHostEvidence
 import java.security.cert.X509Certificate
 import java.util.Locale
 import java.util.Objects
@@ -135,6 +136,13 @@ class ComputerDetails {
     // Server commands
     @JvmField var serverCommands: List<String>? = null
 
+    /**
+     * What this poll's serverinfo said about this device's permissions and the host's optional
+     * features, for its menu to explain; null when the reply came from no poll (#348). It
+     * describes only: launch and input keep their own checks.
+     */
+    @JvmField var hostEvidence: NovaHostEvidence? = null
+
     constructor()
 
     constructor(details: ComputerDetails) {
@@ -252,6 +260,7 @@ class ComputerDetails {
         vDisplaySupported = details.vDisplaySupported
 
         serverCommands = details.serverCommands
+        hostEvidence = details.hostEvidence
     }
 
     fun updateFromVerifiedPoll(details: ComputerDetails) {
@@ -318,8 +327,9 @@ class ComputerDetails {
                     " - Server Command: " + ((permission and 0x00100000) != 0) + "\n" +
                     "\n" +
                     " - List Apps: " + ((permission and 0x01000000) != 0) + "\n" +
-                    " - View Streams: " + ((permission and (0x02000000 or 0x01000000)) != 0) + "\n" +
-                    " - Launch Apps: " + ((permission and (0x04000000 or 0x02000000 or 0x01000000)) != 0) + "\n"
+                    // _allow_view is view | launch: launching grants viewing, and listing grants neither.
+                    " - View Streams: " + ((permission and (0x02000000 or 0x04000000)) != 0) + "\n" +
+                    " - Launch Apps: " + ((permission and 0x04000000) != 0) + "\n"
             }
 
         return "Name: " + name + "\n" +

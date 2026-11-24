@@ -85,6 +85,7 @@ import androidx.lifecycle.lifecycleScope
 import com.papi.nova.LimeLog
 import com.papi.nova.R
 import com.papi.nova.binding.input.NativeControllerLibraryInput
+import com.papi.nova.ui.panel.NovaCommonPage
 import com.papi.nova.api.PolarisApiClient
 import com.papi.nova.api.PolarisApiRejectedException
 import com.papi.nova.api.PolarisArtworkChoice
@@ -1958,6 +1959,46 @@ class NovaGameDetailActivity : NovaActivity() {
             chosenResolution?.let { NovaDisplayResolutionPlanner.resolutionSize(it.targetMode) }
                 ?: (preferences.width to preferences.height)
 
+        fun settingsOriginsPage(): NovaCommonPage.Notice {
+            val preferences = launchPlanPreferences()
+            val requestSize = launchSize(preferences)
+            val optimization = NovaSettingOrigins.hostAnswer(optimizationState, displayedLaunchChoice, preflightedLaunchChoice)
+            val sync = com.papi.nova.manager.StreamSyncManager
+            val trusted = sync.hasTrustedResolvedProfile(optimization)
+            val hostSize = if (trusted) sync.resolveAutoSafeResolution(preferences.width, preferences.height, optimization) else null
+            val fps = effectiveFpsPin(chosenFps, profilePreference, preferences.fps) ?: preferences.fps.toInt()
+            val metered = sync.isMeteredNetwork(this@NovaGameDetailActivity)
+            val overlay = com.papi.nova.profiles.ProfilesManager.getInstance()
+                .getOverlayingSharedPreferences(this@NovaGameDetailActivity, displayedLaunchChoice?.profileUuid)
+            val explicitMetered = metered && overlay.getInt("seekbar_metered_bitrate_kbps", 0) > 0
+            val fields = listOf(
+                NovaSettingOrigins.Field(getString(R.string.nova_setting_origin_resolution), PreferenceConfiguration.RESOLUTION_PREF_STRING,
+                    "${requestSize.first}x${requestSize.second}", chosenResolution != null, "display_width",
+                    hostSize?.let { "${it.width}x${it.height}" }),
+                NovaSettingOrigins.Field(getString(R.string.nova_setting_origin_fps), PreferenceConfiguration.FPS_PREF_STRING,
+                    "$fps FPS", chosenFps != null || NovaLaunchStreamOverride.highFpsPin(profilePreference, preferences.fps) != null,
+                    "target_fps", if (trusted) "${sync.resolveAutoSafeTargetFps(preferences.fps, optimization)} FPS" else null),
+                NovaSettingOrigins.Field(getString(R.string.nova_setting_origin_bitrate),
+                    if (explicitMetered) "seekbar_metered_bitrate_kbps" else PreferenceConfiguration.BITRATE_PREF_STRING,
+                    "${if (metered) preferences.meteredBitrate else preferences.bitrate} kbps", resolvedKey = "target_bitrate_kbps",
+                    hostValue = if (trusted) "${sync.resolveAutoSafeBitrateKbps(preferences.bitrate, optimization)} kbps" else null,
+                    meteredDefault = metered && !explicitMetered),
+                NovaSettingOrigins.Field(getString(R.string.nova_setting_origin_hdr), "checkbox_enable_hdr",
+                    if (preferences.enableHdr) "HDR" else "SDR", resolvedKey = "hdr",
+                    hostValue = if (trusted) { if (sync.resolveAutoSafeHdr(preferences.enableHdr, optimization)) "HDR" else "SDR" } else null,
+                    deviceAdjusted = overlay.getBoolean("checkbox_enable_hdr", false) != preferences.enableHdr),
+                NovaSettingOrigins.Field(getString(R.string.nova_setting_origin_codec), "video_format",
+                    NovaVideoCodecOverrides.label(effectiveCodec()), chosenCodec != null),
+            )
+            val facts = NovaSettingOrigins.facts(this@NovaGameDetailActivity, displayedLaunchChoice, fields, optimization)
+            return NovaCommonPage.Notice(
+                key = "nova-settings-origins", title = getString(R.string.nova_setting_origin_title),
+                message = facts.joinToString("\n\n") { "${it.key}\n${it.value}\n${it.detail}" } +
+                    "\n\n" + getString(R.string.nova_setting_origin_limit),
+                closeLabel = getString(R.string.nova_game_detail_close),
+            )
+        }
+
         /**
          * What would hold [format] back at [size]: PyroWave past this device's own screen asks for
          * more than the bitrate setting, in Mbps; 0 when nothing would. The one verdict the codec
@@ -2386,6 +2427,14 @@ class NovaGameDetailActivity : NovaActivity() {
                 )
             }
 
+            if (spaceGame == null) rows += NovaPlaySetupRowState(
+                row = NovaPlaySetupRow.SETTINGS_ORIGINS,
+                label = getString(R.string.nova_setting_origin_title),
+                caption = getString(R.string.nova_setting_origin_caption),
+                value = getString(R.string.nova_setting_origin_open),
+                options = emptyList(), opensPage = true,
+            )
+
             return if (spaceGame == null) rows else rows.filter {
                 it.row in setOf(NovaPlaySetupRow.PLAY_IN, NovaPlaySetupRow.RESOLUTION, NovaPlaySetupRow.FRAME_RATE)
             }
@@ -2772,6 +2821,7 @@ class NovaGameDetailActivity : NovaActivity() {
                             }
                         } else {
                             when (row) {
+                                NovaPlaySetupRow.SETTINGS_ORIGINS -> playSetupPanel.push(settingsOriginsPage())
                                 NovaPlaySetupRow.WHERE_IT_RUNS, NovaPlaySetupRow.PLAY_IN ->
                                     if (buildPlaySetupRows().firstOrNull { it.row == row }?.opensPage == true) {
                                         playSetupPanel.push(gamePlayInPage())

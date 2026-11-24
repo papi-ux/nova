@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nova_link_unavailable">Wi-Fi link facts unavailable for this connection.</string>
+    <string name="nova_link_wifi">Wi-Fi: %1$s dBm · %2$s MHz · %3$s · observed %4$s before capture</string>
+    <string name="nova_link_rates">Radio link rate: %1$s Mbps · send %2$s · receive %3$s</string>
+    <string name="nova_link_repeated_loss">%1$d video-loss bursts repeated about every %2$d seconds. Last burst: %3$s before capture.</string>
+    <string name="nova_link_age_seconds">%1$d s</string>
+    <string name="nova_link_age_minutes">%1$d min %2$d s</string>
+    <string name="nova_link_wifi_comparison">For comparison, try a wired connection or another Wi-Fi band.</string>
+    <string name="nova_link_no_pattern">No repeated video-loss pattern established.</string>
+    <string name="nova_link_evidence_limit">Radio link rate is not measured stream speed. These observations do not identify a cause or change your settings.</string>
+    <string name="nova_link_baseline">Saved baseline link facts</string>
+    <string name="nova_link_current">Current link facts</string>
+</resources>

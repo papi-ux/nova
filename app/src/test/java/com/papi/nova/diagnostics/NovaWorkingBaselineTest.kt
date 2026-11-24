@@ -33,7 +33,7 @@ class NovaWorkingBaselineTest {
     @Test fun theStoredEntryHoldsExactlyTheClosedSchemaAndNoCumulativeCountersOrIdentities() {
         val json = stored()
         assertEquals(setOf("kind", "scope", "marked_at_utc", "basis", "client", "role", "requested_settings",
-            "client_decoder", "control_channel"), keys(json))
+            "client_decoder", "control_channel", "network_evidence"), keys(json))
         assertEquals(setOf("version", "build_type", "android_sdk", "device"), keys(json.getJSONObject("client")))
         assertEquals(setOf("width", "height", "fps", "bitrate_kbps", "codec_preference"), keys(json.getJSONObject("requested_settings")))
         assertEquals(setOf("sample_age_ms", "codec", "decoder", "width", "height", "rendered_fps", "received_fps",
@@ -79,7 +79,7 @@ class NovaWorkingBaselineTest {
     @Test fun wrongTypesOutOfRangeAndUnknownWordsAreRejected() {
         fun mutated(block: JSONObject.() -> Unit) = stored().apply(block).toString()
         val cases = listOf(
-            mutated { put("kind", "nova-working-baseline-v2") },
+            mutated { put("kind", "nova-working-baseline-v999") },
             mutated { put("basis", "inferred_from_green_ci") },
             mutated { put("role", "owner") },
             mutated { put("marked_at_utc", "yesterday") },

@@ -56,6 +56,12 @@ internal object NovaWorkingBaselineText {
                 (it.baseline == "pyrowave" || it.now == "pyrowave") }) {
             appendLine(context.getString(R.string.nova_pyrowave_output_provenance))
         }
+        appendLine(context.getString(R.string.nova_link_baseline))
+        appendLine(NovaNetworkEvidenceText.describe(context, c.baselineNetwork))
+        appendLine()
+        appendLine(context.getString(R.string.nova_link_current))
+        appendLine(NovaNetworkEvidenceText.describe(context, c.currentNetwork))
+        appendLine()
         append(context.getString(R.string.nova_working_baseline_not_compared))
     }
 

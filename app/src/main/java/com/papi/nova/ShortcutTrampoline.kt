@@ -14,6 +14,8 @@ import com.papi.nova.api.PolarisClientSettings
 import com.papi.nova.computers.ComputerDatabaseManager
 import com.papi.nova.computers.ComputerManagerListener
 import com.papi.nova.computers.ComputerManagerService
+import com.papi.nova.launcherexport.NovaLauncherArtContentPolicy
+import com.papi.nova.launcherexport.NovaLauncherArtContentReader
 import com.papi.nova.manager.StreamSyncManager
 import com.papi.nova.nvstream.http.ComputerDetails
 import com.papi.nova.nvstream.http.NvApp
@@ -37,7 +39,11 @@ import com.papi.nova.utils.ServerHelper
 import com.papi.nova.utils.ShortcutHelper
 import com.papi.nova.utils.SpinnerDialog
 import com.papi.nova.utils.UiHelper
+import androidx.lifecycle.lifecycleScope
 import java.security.cert.CertificateEncodingException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParserException
 import java.io.BufferedReader
 import java.io.File
@@ -476,22 +482,55 @@ class ShortcutTrampoline : NovaActivity() {
         val action = launchIntent.action
         val dataUri = launchIntent.data
 
+        if (Intent.ACTION_VIEW == action && dataUri != null && ContentResolver.SCHEME_CONTENT == dataUri.scheme) {
+            // A launcher's entry (ES-DE, Beacon, Daijisho): read off the main thread, and only with
+            // a real read grant from a provider that is not Nova's (NovaLauncherArtContentPolicy).
+            val reader = NovaLauncherArtContentReader.forContext(this)
+            lifecycleScope.launch {
+                val read = withContext(Dispatchers.IO) { reader.read(dataUri) }
+                if (isFinishing) return@launch
+                when (read) {
+                    is NovaLauncherArtContentPolicy.Read.Entry -> startFromShortcutInputs(dbManager, read.values)
+                    is NovaLauncherArtContentPolicy.Read.Refused -> {
+                        LimeLog.warning("Nova: launcher entry refused: ${read.refusal}")
+                        Dialog.displayDialog(
+                            this@ShortcutTrampoline,
+                            resources.getString(R.string.conn_error_title),
+                            resources.getString(artRefusalMessage(read.refusal)),
+                            true,
+                        )
+                    }
+                }
+            }
+            return
+        }
+
+        val artData = if (Intent.ACTION_VIEW == action && dataUri != null) parseArtFileData(dataUri) else null
+        startFromShortcutInputs(dbManager, artData)
+    }
+
+    private fun artRefusalMessage(refusal: NovaLauncherArtContentPolicy.Refusal): Int = when (refusal) {
+        NovaLauncherArtContentPolicy.Refusal.NOT_GRANTED -> R.string.nova_launcher_art_not_granted
+        NovaLauncherArtContentPolicy.Refusal.UNREADABLE -> R.string.nova_launcher_art_unreadable
+        NovaLauncherArtContentPolicy.Refusal.TOO_LARGE,
+        NovaLauncherArtContentPolicy.Refusal.NOT_AN_ENTRY -> R.string.nova_launcher_art_not_entry
+        else -> R.string.hosts_art_invalid_uri
+    }
+
+    /** Validates the host and app named by an entry's [artData] or the intent's extras, then connects. */
+    private fun startFromShortcutInputs(dbManager: ComputerDatabaseManager, artData: Map<String, String>?) {
         var hostUUID: String? = null
         var hostName: String? = null
         var appName: String? = null
         var appUUID: String? = null
         var appIDStr: String? = null
 
-        if (Intent.ACTION_VIEW == action && dataUri != null) {
-            val artData = parseArtFileData(dataUri)
-
-            if (artData != null) {
-                hostUUID = artData[ShortcutHelper.KEY_HOST_UUID]
-                hostName = artData[ShortcutHelper.KEY_HOST_NAME]
-                appName = artData[ShortcutHelper.KEY_APP_NAME]
-                appUUID = artData[ShortcutHelper.KEY_APP_UUID]
-                appIDStr = artData[ShortcutHelper.KEY_APP_ID]
-            }
+        if (artData != null) {
+            hostUUID = artData[ShortcutHelper.KEY_HOST_UUID]
+            hostName = artData[ShortcutHelper.KEY_HOST_NAME]
+            appName = artData[ShortcutHelper.KEY_APP_NAME]
+            appUUID = artData[ShortcutHelper.KEY_APP_UUID]
+            appIDStr = artData[ShortcutHelper.KEY_APP_ID]
         }
 
         if (hostUUID == null) {

@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 
 /**
  * The one rule for how a Select is presented (spec section 7, group 4), over the real
- * definitions in res/xml/preferences.xml: of the 25 list preferences, 14 change in place and 11
+ * definitions in res/xml/preferences.xml: of the 26 list preferences, 15 change in place and 11
  * open a page.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -25,7 +25,7 @@ class NovaSettingsSelectPresentationTest {
 
     @Test
     fun listsUseTheExpectedInPlaceControlsAndFullPages() {
-        assertEquals(25, selects.size)
+        assertEquals(26, selects.size)
         val inPlace = selects.filter { it.selectPresentation == NovaSelectPresentation.InPlace }.map { it.key }.toSet()
         val pages = selects.filter { it.selectPresentation == NovaSelectPresentation.Page }.map { it.key }.toSet()
 
@@ -38,6 +38,7 @@ class NovaSettingsSelectPresentationTest {
                 "nova_disconnect_resume_timeout_seconds",
                 "nova_polaris_max_retries",
                 "list_video_scale_mode",
+                "list_mediacodec_upscaling",
                 "list_audio_config",
                 "analog_scrolling",
                 "nova_audio_haptics",

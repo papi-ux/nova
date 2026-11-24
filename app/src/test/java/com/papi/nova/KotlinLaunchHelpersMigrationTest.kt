@@ -180,6 +180,7 @@ class KotlinLaunchHelpersMigrationTest {
                 Uri.parse("content://com.example.provider/document/not-art.txt")
             )
         )
+        // The file route only: a launcher's content:// entry is read under NovaLauncherArtContentPolicy instead.
         assertFalse(
             isSafeArtFileUri(
                 activity,

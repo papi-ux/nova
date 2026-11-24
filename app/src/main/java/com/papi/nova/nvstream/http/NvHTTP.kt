@@ -2,6 +2,7 @@ package com.papi.nova.nvstream.http
 
 import com.papi.nova.BuildConfig
 import com.papi.nova.LimeLog
+import com.papi.nova.hosts.NovaHostEvidence
 import com.papi.nova.nvstream.ConnectionContext
 import com.papi.nova.nvstream.jni.MoonBridge
 import com.papi.nova.utils.DeviceUtils
@@ -260,6 +261,7 @@ class NvHTTP @Throws(IOException::class) constructor(
         details.currentGameWatchProfile = parseCurrentGameWatchProfile(serverInfo)
         details.serverMaxLaunchRefreshRate = getServerMaxLaunchRefreshRate(serverInfo)
         details.nvidiaServer = getXmlString(serverInfo, "state", true)!!.contains("MJOLNIR")
+        details.hostEvidence = hostEvidence(serverInfo, permStr, details.pairState, details.serverCommands)
         details.state = ComputerDetails.State.ONLINE
 
         return details
@@ -992,6 +994,26 @@ class NvHTTP @Throws(IOException::class) constructor(
         fun getXmlString(str: String, tagname: String, throwIfMissing: Boolean): String? {
             return getXmlString(StringReader(str), tagname, throwIfMissing)
         }
+
+        /**
+         * What [serverInfo] says about this device's permissions and the host's optional features,
+         * for the host menu to explain (#348). It reads the fields the parser above already reads,
+         * keeping whether each was sent at all; it changes none of the values the rest of Nova uses.
+         */
+        @JvmStatic
+        @Throws(XmlPullParserException::class, IOException::class)
+        internal fun hostEvidence(
+            serverInfo: String,
+            permission: String?,
+            pairState: PairingManager.PairState?,
+            serverCommands: List<String>?,
+        ): NovaHostEvidence = NovaHostEvidence.fromServerInfoFields(
+            paired = pairState == PairingManager.PairState.PAIRED,
+            permission = permission,
+            virtualDisplayCapable = getXmlString(serverInfo, "VirtualDisplayCapable", false),
+            virtualDisplayDriverReady = getXmlString(serverInfo, "VirtualDisplayDriverReady", false),
+            serverCommands = serverCommands,
+        )
 
         /** Optional direct-root echo only. Malformed optional identity cannot fail a legacy launch. */
         internal fun parseFrameSubmissionLaunchEcho(xml: String): String? {

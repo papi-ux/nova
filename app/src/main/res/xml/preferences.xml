@@ -98,6 +98,16 @@
             android:title="@string/title_pyrowave_sgsr1"
             app:iconSpaceReserved="false" />
 
+        <!-- Client upscaling for MediaCodec SDR streams (#352). Hidden in builds without experimental codecs. -->
+        <ListPreference
+            android:defaultValue="off"
+            android:entries="@array/mediacodec_upscaling_names"
+            android:entryValues="@array/mediacodec_upscaling_values"
+            android:key="list_mediacodec_upscaling"
+            android:summary="@string/summary_mediacodec_upscaling"
+            android:title="@string/title_mediacodec_upscaling"
+            app:iconSpaceReserved="false" />
+
         <!-- Metered bitrate -->
         <com.papi.nova.preferences.SeekBarPreference
             android:dialogMessage="@string/summary_seekbar_metered_bitrate"

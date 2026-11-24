@@ -7,6 +7,8 @@ import android.net.IpPrefix
 import android.net.NetworkCapabilities
 import android.os.Build
 import com.papi.nova.LimeLog
+import com.papi.nova.hosts.NovaHostEvidence
+import com.papi.nova.hosts.NovaHostFeature
 import com.papi.nova.nvstream.av.audio.AudioRenderer
 import com.papi.nova.nvstream.av.video.VideoDecoderRenderer
 import com.papi.nova.nvstream.http.ComputerDetails
@@ -46,6 +48,13 @@ class NvConnection(
     /** The host's explanation for the last refused launch, for the launch sheet; null when it sent none. */
     @Volatile
     var lastHostRefusal: HostRefusal? = null
+
+    // This attempt's authenticated serverinfo, never the descriptive offline cache. Used only
+    // to explain a host's 403, after the host has decided; it cannot authorize an operation.
+    private var currentHostEvidence: NovaHostEvidence? = null
+    @Volatile
+    var permissionAttempt: Pair<NovaHostEvidence, NovaHostFeature>? = null
+        private set
 
     private val nobodyIsStreaming =
         "A game is open on this host, but nobody is streaming it, so there is nothing to watch."
@@ -175,6 +184,8 @@ class NvConnection(
     @Throws(XmlPullParserException::class, IOException::class)
     private fun startApp(): Boolean {
         lastHostRefusal = null
+        currentHostEvidence = null
+        permissionAttempt = null
         val streamConfig = context.streamConfig!!
         val listener = context.connListener!!
         val h = NvHTTP(context.serverAddress!!, context.httpsPort, uniqueId, context.serverCert, cryptoProvider)
@@ -198,6 +209,7 @@ class NvConnection(
             listener.displayMessage("Device not paired with host")
             return false
         }
+        currentHostEvidence = details.hostEvidence
 
         context.serverCodecModeSupport = h.getServerCodecModeSupport(serverInfo).toInt()
         val currentToken = h.getCurrentGameSessionToken(serverInfo)
@@ -404,6 +416,7 @@ class NvConnection(
      */
     @Throws(IOException::class, XmlPullParserException::class)
     private fun resumeOrJoin(h: NvHTTP, context: ConnectionContext, app: NvApp): Boolean {
+        permissionAttempt = currentHostEvidence?.let { it to NovaHostFeature.WATCH }
         try {
             return h.launchApp(context, "resume", app.appUUID, app.appId, context.negotiatedHdr, context.watchOnlyRequested)
         } catch (e: HostHttpResponseException) {
@@ -475,6 +488,8 @@ class NvConnection(
 
     @Throws(IOException::class, XmlPullParserException::class)
     protected fun quitAndLaunch(h: NvHTTP, context: ConnectionContext): Boolean {
+        // Quitting has its own ownership/permission policy. Do not label its refusal as launch.
+        permissionAttempt = null
         val streamConfig = context.streamConfig!!
         val listener = context.connListener!!
         if (!canStartFreshLaunch(streamConfig.getResumeExistingOnly(), context.watchOnlyRequested)) {
@@ -573,6 +588,7 @@ class NvConnection(
 
         val app = streamConfig.getApp()!!
         if (streamConfig.getWorkerProfileId().isNotEmpty()) listener.stageStarting("space_starting")
+        permissionAttempt = currentHostEvidence?.let { it to NovaHostFeature.LAUNCH }
         if (!h.launchApp(context, "launch", app.appUUID, app.appId, context.negotiatedHdr, false)) {
             listener.displayMessage("Failed to launch application")
             return false

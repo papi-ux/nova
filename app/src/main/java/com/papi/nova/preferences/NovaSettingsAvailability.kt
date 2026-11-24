@@ -99,6 +99,11 @@ object NovaSettingsAvailability {
             keys += PreferenceConfiguration.PYROWAVE_SGSR1_PREF_STRING
         }
 
+        // Client upscaling stays with the experiments until its GPU pass is qualified on devices (#352).
+        if (!BuildConfig.EXPERIMENTAL_CODECS) {
+            keys += PreferenceConfiguration.MEDIACODEC_UPSCALING_PREF_STRING
+        }
+
         return keys
     }
 

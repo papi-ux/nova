@@ -112,6 +112,8 @@ import com.papi.nova.ui.compose.NovaChromeType
 import com.papi.nova.ui.compose.NovaRadius
 import org.json.JSONObject
 import com.papi.nova.api.PolarisClientSettings
+import com.papi.nova.launcherexport.NovaLauncherExportUiState
+import com.papi.nova.launcherexport.NovaLauncherExportViewModel
 import com.papi.nova.manager.StreamSyncManager
 import com.papi.nova.shared.polaris.model.PolarisGame
 import com.papi.nova.binding.PlatformBinding
@@ -242,6 +244,8 @@ class NovaLibraryActivity : NovaActivity() {
     private var activeSessionRefreshJob: Job? = null
     private var controllerHintIdleJob: Job? = null
     private lateinit var artworkLibraryUpdateViewModel: NovaArtworkLibraryUpdateViewModel
+    private lateinit var launcherExport: NovaLauncherExportController
+    private var launcherExportState by mutableStateOf<NovaLauncherExportUiState>(NovaLauncherExportUiState.Idle)
     private var artworkLibraryUpdateState by mutableStateOf<NovaArtworkLibraryUpdateUiState>(
         NovaArtworkLibraryUpdateUiState.Idle
     )
@@ -296,6 +300,23 @@ class NovaLibraryActivity : NovaActivity() {
                         allGames = artworkLibraryUpdateViewModel.mergeCommittedArtwork(allGames)
                     }
                 }
+            }
+        }
+        launcherExport = NovaLauncherExportController(
+            activity = this,
+            factory = NovaLauncherExportViewModel.Factory(
+                context = applicationContext,
+                serverAddress = streamHost,
+                httpsPort = streamHttpsPort,
+                serverCertDer = streamServerCert,
+                hostUuid = streamPcUuid,
+                hostName = streamPcName.ifBlank { streamHost },
+            ),
+            games = { allGames },
+        )
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launcherExport.state.collect { launcherExportState = it }
             }
         }
         val libraryPreferences = libraryPreferences()
@@ -3055,6 +3076,7 @@ class NovaLibraryActivity : NovaActivity() {
                     layoutCaption = layoutModeDetail(optionsState.layoutMode),
                     showPosterTitles = optionsState.showPosterTitles,
                     artwork = artworkLibraryUpdateState,
+                    launchers = launcherExportState,
                 ),
                 actions = libraryOptionsActions,
             )
@@ -3101,6 +3123,7 @@ class NovaLibraryActivity : NovaActivity() {
             onStartArtwork = { startArtworkLibraryUpdate() },
             onCancelArtwork = ::cancelArtworkLibraryUpdate,
             onRetryArtwork = { ids -> startArtworkLibraryUpdate(ids) },
+            launchers = launcherExport.actions,
         )
     }
 

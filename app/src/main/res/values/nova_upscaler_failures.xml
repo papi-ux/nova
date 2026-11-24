@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nova_upscaler_output_unreleased">Client upscaling could not shut down cleanly. Nova stopped this stream. Turn Client upscaling off in Settings before reconnecting.</string>
+</resources>

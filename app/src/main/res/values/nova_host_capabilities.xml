@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #348: what a host reports it allows this device and offers it, on the host menu's Host features
+     row and page. Each reason is one sentence that names what to do and where. Nothing here claims
+     latency, VRR or PyroWave behaviour. -->
+<resources>
+    <string name="nova_host_reason_virtual_display_driver_unknown">This PC reports a virtual display. It did not report whether its driver is ready.</string>
+    <string name="nova_host_features_row">Host features</string>
+    <string name="nova_host_features_title">Host features</string>
+    <string name="nova_host_features_caption">What this PC reports it allows this device to do.</string>
+    <string name="nova_host_features_caption_needs_permission">This PC hasn\'t allowed this device to %1$s.</string>
+    <string name="nova_host_features_caption_pair">Pair with this PC to see what it allows.</string>
+    <string name="nova_host_features_caption_unchecked">Nova hasn\'t reached this PC yet.</string>
+    <string name="nova_host_features_caption_stale">Last reported %1$s.</string>
+
+    <string name="nova_host_features_value_needs_permission">Needs permission</string>
+    <string name="nova_host_features_value_pair">Pair first</string>
+    <string name="nova_host_features_value_stale">Last reported</string>
+
+    <!-- The groups on the page, and the verb each uses in "hasn't allowed this device to …". -->
+    <string name="nova_host_feature_launch">Launch games</string>
+    <string name="nova_host_feature_launch_verb">launch games</string>
+    <string name="nova_host_feature_watch">Watch or resume streams</string>
+    <string name="nova_host_feature_watch_verb">watch or resume streams</string>
+    <string name="nova_host_feature_list">See the game list</string>
+    <string name="nova_host_feature_list_verb">see its game list</string>
+    <string name="nova_host_feature_commands_verb">run host commands</string>
+    <string name="nova_host_feature_other_verb">use this</string>
+    <string name="nova_host_feature_input">Controller, touch, pen, mouse and keyboard</string>
+    <string name="nova_host_feature_clipboard">Clipboard</string>
+    <string name="nova_host_feature_commands">Host commands</string>
+    <string name="nova_host_feature_virtual_display">Virtual display</string>
+
+    <string name="nova_host_feature_controller">Controller</string>
+    <string name="nova_host_feature_touch">Touch</string>
+    <string name="nova_host_feature_pen">Pen</string>
+    <string name="nova_host_feature_mouse">Mouse</string>
+    <string name="nova_host_feature_keyboard">Keyboard</string>
+    <string name="nova_host_feature_clipboard_send">Send this device\'s clipboard</string>
+    <string name="nova_host_feature_clipboard_receive">Receive the PC\'s clipboard</string>
+
+    <!-- The value beside each group. -->
+    <string name="nova_host_state_allowed">Allowed</string>
+    <string name="nova_host_state_available">Available</string>
+    <string name="nova_host_state_needs_permission">Needs permission</string>
+    <string name="nova_host_state_pair_first">Pair first</string>
+    <string name="nova_host_state_host_setup">Host setup needed</string>
+    <string name="nova_host_state_none_set_up">None set up</string>
+    <string name="nova_host_state_not_offered">Not offered</string>
+    <string name="nova_host_state_not_reported">Not reported</string>
+    <string name="nova_host_state_mixed">Some need permission</string>
+
+    <!-- The explanation each group opens. -->
+    <string name="nova_host_reason_allowed">This PC allows this device to %1$s.</string>
+    <string name="nova_host_reason_needs_permission">This PC hasn\'t allowed this device to %1$s. Allow it for this device in the PC\'s web UI, then refresh.</string>
+    <string name="nova_host_reason_pair_first">Pair with this PC to see what it allows.</string>
+    <string name="nova_host_reason_not_reported">This PC doesn\'t report per-device permissions. Nova keeps its usual behavior.</string>
+    <string name="nova_host_reason_commands_ready">Host commands this device may run on this PC: %1$d.</string>
+    <string name="nova_host_reason_commands_none">This PC allows host commands but lists none. Add them in the PC\'s web UI.</string>
+    <string name="nova_host_reason_commands_not_reported">This PC doesn\'t report host commands.</string>
+    <string name="nova_host_reason_virtual_display_ready">This PC reports a virtual display it can match to this device.</string>
+    <string name="nova_host_reason_virtual_display_setup">The PC\'s virtual display driver isn\'t ready. Check it in the PC\'s web UI.</string>
+    <string name="nova_host_reason_virtual_display_none">This PC reports that it has no virtual display.</string>
+    <string name="nova_host_reason_virtual_display_not_reported">This PC doesn\'t report a virtual display.</string>
+    <string name="nova_host_reason_input_line">%1$s: %2$s</string>
+    <string name="nova_host_reason_group_needs_permission">Allow what is missing for this device in the PC\'s web UI, then refresh.</string>
+
+    <string name="nova_host_features_stale_note">Last reported %1$s. This may have changed; it is checked again when the PC is online.</string>
+    <string name="nova_host_features_fresh_note">Reported by the PC just now. Nova still asks the PC when you launch, watch or play.</string>
+    <string name="nova_host_features_unchecked_message">Nova hasn\'t reached this PC yet, so it has nothing to show. Its features appear here once it is online.</string>
+</resources>

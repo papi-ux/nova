@@ -9,6 +9,7 @@ import com.papi.nova.grid.NovaHostPlaySurface
 import com.papi.nova.grid.novaHostInUse
 import com.papi.nova.grid.novaHostPlaySurface
 import com.papi.nova.grid.novaWatchRate
+import com.papi.nova.hosts.NovaHostCapabilitySnapshot
 import com.papi.nova.nvstream.http.ComputerDetails
 import com.papi.nova.nvstream.http.PairingManager
 import com.papi.nova.ui.panel.NovaCommonPage
@@ -212,12 +213,13 @@ internal class NovaHostSheetMenu(
         )
     }
 
-    /** Pushes the page [page] builds. */
-    fun opens(action: NovaHostSheetAction, page: () -> NovaPage) {
+    /** Pushes the page [page] builds, with [value] beside the label when there is one. */
+    fun opens(action: NovaHostSheetAction, value: String? = null, page: () -> NovaPage) {
         rows += NovaMenuItem.Opens(
             key = action.key,
             label = action.label,
             caption = action.caption,
+            value = value,
             icon = action.iconRes,
             page = page,
         )
@@ -279,7 +281,9 @@ internal class NovaHostSheetMenu(
 /**
  * The rows of [details]'s menu. [needsPairing] is whether the host still wants pairing, and
  * [sleepOffered] whether a hold on the dashboard's power control would put this host to sleep: the
- * same host, and its own word that this device may.
+ * same host, and its own word that this device may. [capabilities] is what the host last reported
+ * it allows this device (#348), this poll's or the one recorded while it was online; without one,
+ * the menu reads what this poll sent, if anything.
  */
 internal fun novaHostMenuItems(
     context: Context,
@@ -289,6 +293,7 @@ internal fun novaHostMenuItems(
     actions: NovaHostMenuActions,
     closePanel: () -> Unit = {},
     leave: () -> Unit = {},
+    capabilities: NovaHostCapabilitySnapshot? = novaLiveHostCapabilities(details),
 ): List<NovaMenuItem> {
     val menu = NovaHostSheetMenu(closePanel, leave)
     fun action(key: String, @StringRes label: Int, @StringRes caption: Int, @DrawableRes icon: Int) =
@@ -414,6 +419,18 @@ internal fun novaHostMenuItems(
             closeLabel = context.getString(R.string.nova_panel_close),
         )
     }
+    // What the host reports it allows this device, with a reason for what it withholds (#348).
+    // It describes; the actions above keep asking the host when they run.
+    val features = novaHostFeaturesRow(context, capabilities)
+    menu.opens(
+        NovaHostSheetAction(
+            NOVA_HOST_FEATURES_KEY,
+            context.getString(R.string.nova_host_features_row),
+            features.caption,
+            features.iconRes,
+        ),
+        value = features.value,
+    ) { novaHostFeaturesPage(context, details.name.orEmpty(), capabilities) }
     menu.remove(
         action("delete", R.string.pcview_menu_delete_pc, R.string.pcview_sheet_caption_delete, R.drawable.ic_delete),
         confirmLabel = context.getString(R.string.pcview_menu_delete_pc),
@@ -429,4 +446,11 @@ internal fun novaHostDeleteConsequence(details: ComputerDetails): Int = when {
     HostForget.mayCloseRunningGame(details) -> R.string.hosts_delete_consequence_running
     HostForget.canAsk(details) -> R.string.hosts_delete_consequence_paired
     else -> R.string.hosts_delete_consequence
+}
+
+/** This poll's own report for [details], when it is online and sent one; never a recorded one. */
+internal fun novaLiveHostCapabilities(details: ComputerDetails): NovaHostCapabilitySnapshot? {
+    val evidence = details.hostEvidence ?: return null
+    if (details.state != ComputerDetails.State.ONLINE) return null
+    return NovaHostCapabilitySnapshot(evidence, fresh = true, observedAtMillis = System.currentTimeMillis())
 }

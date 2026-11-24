@@ -28,7 +28,8 @@ import org.json.JSONObject
  * game, the scene, the host build or the network path are the same.
  */
 object NovaWorkingBaseline {
-    const val KIND = "nova-working-baseline-v1"
+    const val KIND = "nova-working-baseline-v2"
+    private const val LEGACY_KIND = "nova-working-baseline-v1"
     const val BASIS = "user_marked_working"
     const val FRAME_LOSS_SCOPE = "decoder_video_frames_in_sample_window"
     const val CONTROL_SCOPE = "control_stream_round_trip_estimate"
@@ -96,6 +97,7 @@ object NovaWorkingBaseline {
         val role: NovaMomentReport.StreamRole,
         val requested: NovaMomentReport.Requested,
         val readings: Readings,
+        val networkEvidence: NovaNetworkEvidence.Snapshot? = null,
     )
 
     /**
@@ -130,6 +132,7 @@ object NovaWorkingBaseline {
         if (snapshot.readings != NovaMomentReport.Readings.CURRENT || !SCOPE.matches(scope)) return null
         val baseline = Baseline(
             scope = scope,
+            networkEvidence = snapshot.networkEvidence,
             markedAtUtc = snapshot.markedAtUtc,
             client = Client(snapshot.novaVersion, snapshot.buildType, snapshot.androidSdk, snapshot.device),
             role = snapshot.role,
@@ -159,6 +162,8 @@ object NovaWorkingBaseline {
         val text = try {
             toJson(baseline).toString()
         } catch (_: JSONException) {
+            return null
+        } catch (_: IllegalArgumentException) {
             return null
         }
         if (!fitsEntry(text)) return null
@@ -199,6 +204,7 @@ object NovaWorkingBaseline {
             .put("rtt_ms", b.readings.controlRttMs ?: JSONObject.NULL)
             .put("rtt_variance_ms", b.readings.controlRttVarianceMs ?: JSONObject.NULL)
             .put("scope", CONTROL_SCOPE))
+        .put("network_evidence", NovaNetworkEvidence.toJson(b.networkEvidence))
 
     private val TOP_KEYS = setOf("kind", "scope", "marked_at_utc", "basis", "client", "role", "requested_settings",
         "client_decoder", "control_channel")
@@ -232,14 +238,18 @@ object NovaWorkingBaseline {
             null
         } catch (_: Invalid) {
             null
+        } catch (_: IllegalArgumentException) {
+            null
         }
     }
 
     private class Invalid : Exception()
 
     private fun read(json: JSONObject, expectedScope: String): Baseline {
-        json.closed(TOP_KEYS)
-        if (json.word("kind") != KIND || json.word("basis") != BASIS) throw Invalid()
+        val legacy = json.word("kind") == LEGACY_KIND
+        json.closed(if (legacy) TOP_KEYS else TOP_KEYS + "network_evidence")
+        if ((!legacy && json.word("kind") != KIND) || json.word("basis") != BASIS) throw Invalid()
+        val network = if (legacy) null else NovaNetworkEvidence.fromJson(json.get("network_evidence"))
         val scope = json.text("scope", SCOPE)
         if (scope != expectedScope) throw Invalid()
         val client = json.child("client", CLIENT_KEYS)
@@ -251,6 +261,7 @@ object NovaWorkingBaseline {
         val codec = decoder.word("codec").takeIf { it in CODECS } ?: throw Invalid()
         return Baseline(
             scope = scope,
+            networkEvidence = network,
             markedAtUtc = json.text("marked_at_utc", UTC).takeIf(::isCalendarUtc) ?: throw Invalid(),
             client = Client(
                 version = client.text("version", VERSION),
@@ -348,6 +359,8 @@ object NovaWorkingBaseline {
          */
         val knownClientContextMatches: Boolean?,
         val readings: List<ReadingLine>,
+        val baselineNetwork: NovaNetworkEvidence.Snapshot? = null,
+        val currentNetwork: NovaNetworkEvidence.Snapshot? = null,
     )
 
     /**
@@ -385,6 +398,8 @@ object NovaWorkingBaseline {
             else -> null
         }
         return Comparison(
+            baselineNetwork = baseline.networkEvidence,
+            currentNetwork = now.networkEvidence,
             baselineMarkedAtUtc = baseline.markedAtUtc,
             baselineSampleAgeMs = b.sampleAgeMs,
             nowMarkedAtUtc = now.markedAtUtc,

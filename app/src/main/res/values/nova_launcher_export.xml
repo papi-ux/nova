@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adding the library's games to Android launchers (Nova #349): Library Options' Launchers rows,
+     their pages, and what the shortcut trampoline says about an entry it cannot open. -->
+<resources>
+    <string name="nova_launcher_export_section">Launchers</string>
+    <string name="nova_launcher_export_start">Add games to a launcher</string>
+    <string name="nova_launcher_export_start_hint">Beacon, ES-DE, Daijisho or Pegasus</string>
+
+    <!-- The Choice page: each launcher, and what it needs. -->
+    <string name="nova_launcher_export_choose_title">Add games to a launcher</string>
+    <string name="nova_launcher_export_beacon_hint">Needs its ROMs folder</string>
+    <string name="nova_launcher_export_esde_hint">Needs its ROMs folder. Can also merge ES-DE\'s systems</string>
+    <string name="nova_launcher_export_daijisho_hint">Needs its ROMs folder</string>
+    <string name="nova_launcher_export_pegasus_hint">Needs a game folder. Adds covers and each game\'s launch</string>
+
+    <!-- After ES-DE's ROMs folder: whether to merge Nova's system into ES-DE's own folder. -->
+    <string name="nova_launcher_export_esde_title">ES-DE folder</string>
+    <string name="nova_launcher_export_esde_pick">Pick ES-DE\'s folder</string>
+    <string name="nova_launcher_export_esde_pick_hint">The one with custom_systems. Adds the Nova system and covers.</string>
+    <string name="nova_launcher_export_esde_saved">Use ES-DE\'s folder from last time</string>
+    <string name="nova_launcher_export_esde_saved_hint">Merges the Nova system and covers there again.</string>
+    <string name="nova_launcher_export_esde_skip">Only add the games</string>
+    <string name="nova_launcher_export_esde_skip_hint">Set up the Nova system in ES-DE yourself.</string>
+
+    <!-- While it runs. -->
+    <string name="nova_launcher_export_running">Adding %1$d of %2$d games for %3$s…</string>
+    <string name="nova_launcher_export_cancel">Cancel</string>
+    <string name="nova_launcher_export_cancel_hint">Games already added stay.</string>
+    <string name="nova_launcher_export_cancelling">Stopping after this game…</string>
+
+    <!-- When it is done. -->
+    <string name="nova_launcher_export_summary">%1$d added, %2$d updated, %3$d unchanged, %4$d couldn\'t be written.</string>
+    <string name="nova_launcher_export_failed_names">Couldn\'t write %1$s. Entries already exported stay.</string>
+    <string name="nova_launcher_export_failed_more">%1$s and %2$d more</string>
+    <string name="nova_launcher_export_cancelled">Stopped after %1$d games. Entries already written stay.</string>
+    <string name="nova_launcher_export_covers">Covers: %1$d added, %2$d of yours kept.</string>
+    <string name="nova_launcher_export_skipped">%1$d Spaces or entries without a fixed game ID were left out.</string>
+    <string name="nova_launcher_export_config_refused">%1$s couldn\'t be read safely, so it was left as it was. Setup steps show what to add.</string>
+    <string name="nova_launcher_export_config_failed">%1$s couldn\'t be saved. Pick the folder again, then Update games.</string>
+    <string name="nova_launcher_export_esde_unlinked">ES-DE\'s system wasn\'t merged. Setup steps show how.</string>
+    <string name="nova_launcher_export_setup">Setup steps</string>
+    <string name="nova_launcher_export_setup_hint">Point %1$s at %2$s</string>
+    <string name="nova_launcher_export_update">Update games</string>
+    <string name="nova_launcher_export_update_hint">Adds new games and refreshes renamed ones in %1$s</string>
+    <string name="nova_launcher_export_pick">Pick folder</string>
+    <string name="nova_launcher_export_pick_hint">Choose the folder again or another one</string>
+    <string name="nova_launcher_export_another">Add games to another launcher</string>
+
+    <!-- Why nothing could be written: one sentence, then Pick folder. -->
+    <string name="nova_launcher_export_stop_access">Nova no longer has access to that folder. Pick it again.</string>
+    <string name="nova_launcher_export_stop_missing">That folder or its card isn\'t there. Put the card back or pick another folder.</string>
+    <string name="nova_launcher_export_stop_read_only">That folder can\'t be written. Pick one that can.</string>
+    <string name="nova_launcher_export_stop_name_in_use">A file named nova is in the way in that folder. Pick another folder.</string>
+    <string name="nova_launcher_export_stop_provider">The folder\'s app couldn\'t save the games. Pick another folder.</string>
+    <string name="nova_launcher_export_stop_no_picker">This device has no folder picker, so games can\'t be added to a launcher here.</string>
+    <string name="nova_launcher_export_stop_no_games">This library has no games to add yet. Refresh it, then try again.</string>
+    <string name="nova_launcher_export_stop_host">Nova doesn\'t know this PC\'s ID yet. Open it again from Hosts.</string>
+    <string name="nova_launcher_export_stop_pick_lost">Nova lost track of which launcher that folder was for, so it wasn\'t used. Choose the launcher again.</string>
+
+    <!-- Setup steps, one Notice per launcher. %1$s is the folder the games are in. -->
+    <string name="nova_launcher_export_setup_title">Set up %1$s</string>
+    <string name="nova_launcher_export_copy">Copy launch command</string>
+    <string name="nova_launcher_export_close">Done</string>
+    <string name="nova_launcher_export_setup_beacon">1. In Beacon, add a Custom platform. Set Player app to Nova and ROMs folder to %1$s, and include .art in its file extensions.\n2. Under Advanced, choose Default file handling, turn on Use custom launch, and paste:\n%2$s\n3. Save and scan the platform. Picking a game opens it in Nova on this PC.\n\nUse the Custom platform, not Beacon\'s built-in Moonlight player. Keep {file_uri} exactly as written.</string>
+    <string name="nova_launcher_export_setup_daijisho">1. In Daijisho, add a platform for .art files and set its sync path to %1$s.\n2. Add a player for it with Nova as the app and these am start arguments:\n%2$s\n3. Sync the platform. Picking a game opens it in Nova on this PC.</string>
+    <string name="nova_launcher_export_setup_esde">1. Make sure %1$s is the nova folder in ES-DE\'s ROMs folder.\n2. Restart ES-DE and open its Nova system. Picking a game opens it in Nova on this PC.</string>
+    <string name="nova_launcher_export_setup_esde_unlinked">1. Make sure %1$s is the nova folder in ES-DE\'s ROMs folder.\n2. Run Add games to a launcher again, choose ES-DE, and pick ES-DE\'s own folder (the one with custom_systems) when asked. Nova adds the Nova system there.\n3. Restart ES-DE and open its Nova system.</string>
+    <string name="nova_launcher_export_setup_pegasus">1. In Pegasus, open Settings, then Gaming, then Set game directories, and add %1$s.\n2. Reload the games or restart Pegasus. The Nova collection lists these games with their covers.\n\nEach game carries its own launch line, so there is nothing to paste.</string>
+    <string name="nova_launcher_export_setup_footer">Other PCs\' games share this folder and are kept. A game removed from this PC keeps its entry until you delete it.</string>
+
+    <!-- What the shortcut trampoline says when a launcher's entry cannot be opened. -->
+    <string name="nova_launcher_art_not_granted">Nova wasn\'t given access to this game entry. Set the launcher to pass it with --grant-read-uri-permission, as Nova\'s setup steps show.</string>
+    <string name="nova_launcher_art_unreadable">Nova couldn\'t read this game entry. Check that the launcher can still open the file, then try again.</string>
+    <string name="nova_launcher_art_not_entry">This file isn\'t a Nova game entry. Add the game to the launcher again from Nova.</string>
+</resources>

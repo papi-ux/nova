@@ -15,7 +15,7 @@ import org.json.JSONObject
  * all ([render] returns null), so nothing invalid reaches a file.
  */
 object NovaStreamRecapReport {
-    const val KIND = "nova-stream-recap-report-v1"
+    const val KIND = "nova-stream-recap-report-v2"
 
     /** The whole rendered file, envelope included, in UTF-8 bytes. */
     const val MAX_BYTES = 24 * 1024
@@ -55,6 +55,8 @@ object NovaStreamRecapReport {
         } catch (_: Invalid) {
             return null
         } catch (_: JSONException) {
+            return null
+        } catch (_: IllegalArgumentException) {
             return null
         }
         val bytes = markdown(json).toByteArray(StandardCharsets.UTF_8)
@@ -117,6 +119,7 @@ object NovaStreamRecapReport {
             .put("mixed", JSONObject()
                 .put("codecs", JSONArray(codecs))
                 .put("dimensions_changed", recap.dimensionsChanged))
+            .put("network_evidence", NovaNetworkEvidence.toJson(recap.networkEvidence))
             .put("last_sample", last(recap.last))
             .put("not_included", JSONArray(NOT_INCLUDED))
     }
@@ -133,6 +136,7 @@ object NovaStreamRecapReport {
         appendLine("- Requested settings are what Nova asked for at launch. The requested bitrate is not measured throughput.")
         appendLine("- Video frames missing are counted from decoder counters between client samples, and over the whole connection only when those counters were unbroken.")
         appendLine("- Processing latency is reported by the host through frame metadata received by this client. No separate host diagnostics were requested.")
+        appendLine("- Radio link rates are not measured stream speed. Repeated video-loss bursts are observations, not a cause or a tuning instruction.")
         appendLine("- Control-channel round trip is not video latency. No host diagnostics, game, scene or network path are included, and there is no health grade.")
         appendLine()
         appendLine("## Recap")
@@ -208,5 +212,5 @@ object NovaStreamRecapReport {
 
     /** The closed key sets, for tests and for anyone reading the schema. */
     internal val TOP_KEYS = setOf("kind", "client", "ended_at_utc", "end", "launch", "connection", "readings",
-        "video_frames", "mixed", "last_sample", "not_included")
+        "video_frames", "mixed", "last_sample", "network_evidence", "not_included")
 }

@@ -17,7 +17,7 @@ import org.json.JSONObject
  * host's own half is its Troubleshooting export, which this report points to rather than imitates.
  */
 object NovaMomentReport {
-    const val KIND = "nova-moment-report-v1"
+    const val KIND = "nova-moment-report-v2"
 
     /** A decoder sample older than this no longer describes the moment. */
     const val SAMPLE_FRESH_MS = 3_000L
@@ -79,6 +79,7 @@ object NovaMomentReport {
         val sampleAgeMs: Long?,
         /** Only for [Readings.CURRENT]; stale or missing samples are never promoted to current. */
         val observed: Observed?,
+        val networkEvidence: NovaNetworkEvidence.Snapshot? = null,
     )
 
     /** A decoder sample as the stream holds it; values are checked, not trusted. */
@@ -120,6 +121,7 @@ object NovaMomentReport {
         requestedBitrateKbps: Int,
         requestedCodec: String,
         sample: Sample?,
+        networkEvidence: NovaNetworkEvidence.Snapshot? = null,
     ): Snapshot {
         val age = sample?.let { nowElapsedMs - it.monotonicTimestampMs }
         val readings = when {
@@ -137,6 +139,7 @@ object NovaMomentReport {
             role = role(watching, space),
             requested = requested(requestedWidth, requestedHeight, requestedFps, requestedBitrateKbps, requestedCodec),
             readings = readings,
+            networkEvidence = networkEvidence,
             sampleAgeMs = if (readings == Readings.UNAVAILABLE) null else age,
             observed = if (readings != Readings.CURRENT || sample == null) null else Observed(
                 codec = codecFamily(sample.codec),
@@ -225,6 +228,7 @@ object NovaMomentReport {
                 .put("rtt_ms", observed?.controlRttMs ?: JSONObject.NULL)
                 .put("rtt_variance_ms", observed?.controlRttVarianceMs ?: JSONObject.NULL)
                 .put("scope", "control_stream_round_trip_estimate"))
+            .put("network_evidence", NovaNetworkEvidence.toJson(snapshot.networkEvidence))
             .put("not_included", org.json.JSONArray(NOT_INCLUDED))
     }
 
@@ -252,6 +256,7 @@ object NovaMomentReport {
         appendLine("- Frames expected and lost are cumulative decoder-session counters, separate from that sample-window percentage.")
         appendLine("- For Android PyroWave, rendered_fps counts accepted present requests. GPU completion, decode latency and scanout are unavailable.")
         appendLine("- Control-channel round trip is the stream connection's estimate. It is not video latency.")
+        appendLine("- Wi-Fi link rates are radio link facts, not measured throughput. Repeating video-loss bursts are observations, not a diagnosed cause.")
         appendLine("- No host snapshot is included. For the host side, export the Polaris support bundle from the host's Troubleshooting screen and attach it too.")
         appendLine("- The version is the Nova build that is running; no source commit is claimed.")
         appendLine()

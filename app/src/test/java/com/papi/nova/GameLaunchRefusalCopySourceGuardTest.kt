@@ -18,7 +18,7 @@ class GameLaunchRefusalCopySourceGuardTest {
         val stage = game.substringAfter("override fun stageFailed(").substringBefore("showNovaLaunchIssueSheet(dialogText)")
         assertTrue(stage.contains("val hostAnswered = errorCode == RTSP_SERVICE_UNAVAILABLE"))
         assertTrue(stage.contains("dialogText = getResources().getString(R.string.nova_launch_host_refused_stream)"))
-        assertTrue(stage.contains("&& !hostAnswered)"))
+        assertTrue(stage.contains("&& !hostAnswered && !localUpscalerFailure)"))
     }
 
     @Test
@@ -50,7 +50,7 @@ class GameLaunchRefusalCopySourceGuardTest {
         assertTrue("the answer is known before the outside test runs", beforePage.contains("val hostAnswered = errorCode == RTSP_SERVICE_UNAVAILABLE"))
         assertTrue(
             "a host that answered skips the outside test",
-            beforePage.contains("if (hostAnswered) MoonBridge.ML_TEST_RESULT_INCONCLUSIVE else MoonBridge.testClientConnectivity("),
+            beforePage.contains("if (hostAnswered || localUpscalerFailure) MoonBridge.ML_TEST_RESULT_INCONCLUSIVE else MoonBridge.testClientConnectivity("),
         )
         val blockedGuard = stage.substringBefore("R.string.nettest_text_blocked").substringAfterLast("if (")
         assertTrue("and never adds the blocking sentence: $blockedGuard", blockedGuard.startsWith("!hostAnswered &&"))

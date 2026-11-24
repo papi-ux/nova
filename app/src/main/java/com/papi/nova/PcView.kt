@@ -67,6 +67,7 @@ import com.papi.nova.network.HostConnectionWatch
 import com.papi.nova.grid.novaHostPlaySurface
 import com.papi.nova.grid.novaHostRowFocusMove
 import com.papi.nova.grid.assets.DiskAssetLoader
+import com.papi.nova.hosts.NovaHostCapabilityCache
 import com.papi.nova.manager.HoldToConfirm
 import com.papi.nova.manager.HostPowerAction
 import com.papi.nova.manager.HostPowerPolicy
@@ -362,6 +363,9 @@ class PcView : NovaActivity(), AdapterFragmentCallbacks {
     private var serverGridView: RecyclerView? = null
     private lateinit var shortcutHelper: ShortcutHelper
     private lateinit var viewModel: PcViewModel
+
+    /** What each paired host last reported it allows this device, for its menu to explain (#348). */
+    private val hostCapabilityCache by lazy { NovaHostCapabilityCache(applicationContext) }
     private var managerBinder: ComputerManagerService.ComputerManagerBinder? = null
     private var freezeUpdates = false
     private var runningPolling = false
@@ -1953,6 +1957,8 @@ class PcView : NovaActivity(), AdapterFragmentCallbacks {
 
         viewModel = ViewModelProvider(this)[PcViewModel::class.java]
         viewModel.computersLiveData.observe(this) { newList ->
+            // Descriptive only: what a paired host reported, so its menu can explain it offline.
+            newList?.forEach { hostCapabilityCache.record(it.details) }
             if (!freezeUpdates) {
                 syncComputerList()
                 refreshHostPowerState()
@@ -2314,6 +2320,7 @@ class PcView : NovaActivity(), AdapterFragmentCallbacks {
                 actions = actions,
                 closePanel = surfaces.panel::close,
                 leave = ::leaveHostPanel,
+                capabilities = hostCapabilityCache.snapshotFor(details),
             ),
             header = novaHostMenuHeader(this, details),
             width = NovaPanelWidth.Grid,
@@ -3560,6 +3567,7 @@ class PcView : NovaActivity(), AdapterFragmentCallbacks {
                             .edit()
                             .remove(details.uuid)
                             .apply()
+                        NovaHostCapabilityCache(appContext).forget(details.uuid)
                         removalViewModel?.removeComputer(details.uuid)
 
                         withContext(Dispatchers.Main.immediate) {

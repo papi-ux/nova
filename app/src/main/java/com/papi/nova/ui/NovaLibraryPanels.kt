@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.ImeAction
 import com.papi.nova.R
 import com.papi.nova.api.PolarisApiClient
 import com.papi.nova.api.PolarisClientSettings
+import com.papi.nova.launcherexport.NovaLauncherExportUiState
 import com.papi.nova.preferences.PreferenceConfiguration
 import com.papi.nova.ui.compose.LocalNovaComposeColors
 import com.papi.nova.ui.panel.NovaCommonPage
@@ -157,6 +158,7 @@ internal data class NovaLibraryOptionsUi(
     val layoutCaption: String,
     val showPosterTitles: Boolean,
     val artwork: NovaArtworkLibraryUpdateUiState,
+    val launchers: NovaLauncherExportUiState = NovaLauncherExportUiState.Idle,
 )
 
 /** What Library Options does. Pages are built when they are pushed, so they read the state of that moment. */
@@ -173,6 +175,8 @@ internal class NovaLibraryOptionsActions(
     val onStartArtwork: () -> Unit,
     val onCancelArtwork: () -> Unit,
     val onRetryArtwork: (List<String>) -> Unit,
+    /** Adding the library to Android launchers; without it the Launchers rows are not shown. */
+    val launchers: NovaLauncherExportActions? = null,
 )
 
 /** The quick filters, in their row's order. */
@@ -350,6 +354,12 @@ internal fun NovaPageScope.NovaLibraryOptionsPage(ui: NovaLibraryOptionsUi, acti
             NovaSectionLabel(stringResource(R.string.nova_artwork_library_update_title))
         }
         artworkRows(ui.artwork, actions)
+        actions.launchers?.let { launchers ->
+            item(key = "launchers", contentType = "label") {
+                NovaSectionLabel(stringResource(R.string.nova_launcher_export_section))
+            }
+            novaLauncherExportRows(ui.launchers, launchers, push)
+        }
     }
 }
 

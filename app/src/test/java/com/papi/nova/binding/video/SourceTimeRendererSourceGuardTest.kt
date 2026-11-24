@@ -50,7 +50,7 @@ class SourceTimeRendererSourceGuardTest {
 
     @Test
     fun frameRenderedFeedbackIsObservedOnlyAndTheLegacyStatisticIsSeparate() {
-        assertTrue(renderer.contains("if (!USE_FRAME_RENDER_TIME && sourceTimeActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {"))
+        assertTrue(renderer.contains("if (!USE_FRAME_RENDER_TIME && sourceTimeActive && !upscalers.installed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {"))
         assertTrue(renderer.contains("presentFeedback.rendered(presentationTimeUs, renderTimeNanos)"))
         // One read, for the host report; no pacing decision reads the feedback.
         val feedbackReads = Regex("""presentFeedback\.counters\(\)""").findAll(renderer).toList()
@@ -110,8 +110,10 @@ class SourceTimeRendererSourceGuardTest {
         // release it refuses is dropped, never rendered.
         val present = renderer.substringAfter("private fun presentSourceTimeFrame(").substringBefore("\n    }\n")
         assertTrue(present.contains("presenter.submit(shown, sourceSurfaceGeneration, sourceDecoderGeneration) {\n" +
-            "                videoDecoder!!.releaseOutputBuffer(shown.index, decision.releaseAtNs)\n            }"))
-        assertEquals(1, Regex("""releaseOutputBuffer\(shown\.index, decision\.releaseAtNs\)""").findAll(renderer).count())
+            "                releasedToSurface = renderOutputBuffer(shown.index, decision.releaseAtNs)\n            }"))
+        assertEquals(1, Regex("""renderOutputBuffer\(shown\.index, decision\.releaseAtNs\)""").findAll(renderer).count())
+        assertTrue(present.indexOf("if (!releasedToSurface) return") in 1 until present.indexOf("activeWindowVideoStats.totalFramesRendered++"))
+        assertTrue(renderer.contains("requirePresentationTime = sourceTimeActive"))
         assertTrue(present.contains("if (!submitted) {\n            try {\n                dropFrame(shown.index, intentional = true)"))
     }
 

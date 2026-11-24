@@ -1,0 +1,43 @@
+AMD FidelityFX Super Resolution 1 (FSR 1): EASU and RCAS
+
+assets/upscaling/easu.frag and assets/upscaling/rcas.frag, which Nova uses to upscale MediaCodec SDR
+streams (#352), are adapted from AMD's FSR 1 header:
+https://github.com/GPUOpen-Effects/FidelityFX-FSR/blob/a21ffb8f6c13233ba336352bdff293894c706575/ffx-fsr/ffx_fsr1.h
+Upstream revision: a21ffb8f6c13233ba336352bdff293894c706575 (ffx_fsr1.h v1.20210629)
+Header sha256: 93c3922362ea7fc99cbcc698ca30c98de4f8c246d1fbb0b09e015ddef38ce3a5
+Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved.
+
+The GLES 3.0 FP32 port is Nightjar's (GPL-3.0, the licence Nova itself is under):
+https://github.com/RamazanKara/nightjar/tree/0659cd2e627e44c5861f287831456cf3ce2d71b9/app/src/main/assets/shaders
+Nightjar revision: 0659cd2e627e44c5861f287831456cf3ce2d71b9
+easu.frag sha256: 210ac1c781758ca113dcf355ab7dac58acae8fba9040986f92a3e5d5600fee64
+rcas.frag sha256: be1ead8bbcbcc9be9e884855aadb36a65200c79502d0f4d6cf63781bdb61990e
+FsrConstants.java sha256: ed6f72e4c926517ede71fa62c442b08a547dec63761547e96d8de0602f27b8b8
+
+Its changes from AMD's code: external OES texture loads at texel centres in place of gather4, native
+highp arithmetic in place of approximations, finite divisions on flat areas, clamped edge loads and
+float uniforms. Nova reads RCAS's pixel from gl_FragCoord, gives RCAS one stop of sharpness in AMD's
+own unit, and only draws 8-bit SDR through it.
+
+Upstream licence (MIT), sha256 db089274ce766da70f5b7d791029c3486f9f9e27c8c79c652689603d3192e802:
+https://github.com/GPUOpen-Effects/FidelityFX-FSR/blob/a21ffb8f6c13233ba336352bdff293894c706575/license.txt
+
+Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

@@ -3282,6 +3282,10 @@ class PolarisApiClient @JvmOverloads constructor(
     internal suspend fun loadShortcutIcon(game: PolarisGame): Bitmap? =
         resolveArtworkBitmap(buildArtworkLoadSpec(game, PolarisGame.ARTWORK_KIND_ICON))
 
+    /** The poster a launcher shows as the game's cover, through the same caches as the library. */
+    internal suspend fun loadExportPoster(game: PolarisGame): Bitmap? =
+        resolveArtworkBitmap(buildArtworkLoadSpec(game, PolarisGame.ARTWORK_KIND_POSTER))
+
     private fun setArtworkPlaceholder(view: ImageView, spec: ArtworkLoadSpec) {
         // A poster still names its game while artwork is loading or unavailable. Real
         // artwork, including the existing stale-disk fallback, replaces this image.

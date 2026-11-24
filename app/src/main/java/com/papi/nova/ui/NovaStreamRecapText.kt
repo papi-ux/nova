@@ -72,6 +72,8 @@ internal object NovaStreamRecapText {
             }
         }
         appendLine()
+        appendLine(NovaNetworkEvidenceText.describe(context, recap.networkEvidence))
+        appendLine()
         appendLine(context.getString(R.string.nova_recap_not_measured))
         append(context.getString(R.string.nova_recap_lifetime))
     }

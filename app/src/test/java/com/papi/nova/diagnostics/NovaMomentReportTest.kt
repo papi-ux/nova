@@ -124,7 +124,7 @@ class NovaMomentReportTest {
 
     @Test fun theSchemaIsClosed() {
         val json = NovaMomentReport.toJson(capture())
-        assertEquals(setOf("kind", "marked_at_utc", "client", "stream", "requested_settings", "client_decoder", "control_channel", "not_included"), json.keys().asSequence().toSet())
+        assertEquals(setOf("kind", "marked_at_utc", "client", "stream", "requested_settings", "client_decoder", "control_channel", "network_evidence", "not_included"), json.keys().asSequence().toSet())
         assertEquals(setOf("app", "version", "build_type", "android_release", "android_sdk", "device"), json.getJSONObject("client").keys().asSequence().toSet())
         assertEquals(setOf("active_on_this_device", "role"), json.getJSONObject("stream").keys().asSequence().toSet())
         assertEquals(setOf("width", "height", "fps", "bitrate_kbps", "codec_preference"), json.getJSONObject("requested_settings").keys().asSequence().toSet())

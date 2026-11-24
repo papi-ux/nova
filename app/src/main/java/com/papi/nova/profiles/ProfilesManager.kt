@@ -196,16 +196,8 @@ class ProfilesManager private constructor() {
         }
     }
 
-    fun getOverlayingSharedPreferences(context: Context): SharedPreferences {
-        val base = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
-        val active = getActive()
-        val options = active?.getOptions()
-        return if (options == null) {
-            base
-        } else {
-            OverlaySharedPreferences(base, options)
-        }
-    }
+    fun getOverlayingSharedPreferences(context: Context): SharedPreferences =
+        getOverlayingSharedPreferences(context, null)
 
     /** A saved profile by its UUID string, or null when it is malformed or no longer exists. */
     fun getProfile(uuid: String?): SettingsProfile? {
@@ -220,9 +212,19 @@ class ProfilesManager private constructor() {
      * missing profile falls back to the active overlay.
      */
     fun getOverlayingSharedPreferences(context: Context, launchProfileUuid: String?): SharedPreferences {
-        val options = getProfile(launchProfileUuid)?.getOptions() ?: return getOverlayingSharedPreferences(context)
-        return OverlaySharedPreferences(androidx.preference.PreferenceManager.getDefaultSharedPreferences(context), options)
+        val base = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+        val options = launchOverlay(launchProfileUuid)?.second ?: return base
+        return OverlaySharedPreferences(base, options)
     }
+
+    /** The exact same overlay selects values and their descriptive source. No settings are changed. */
+    private fun launchOverlay(launchProfileUuid: String?): Pair<SettingsProfile, Map<String, Any>>? {
+        getProfile(launchProfileUuid)?.let { named -> named.getOptions()?.let { return named to it } }
+        return getActive()?.let { active -> active.getOptions()?.let { active to it } }
+    }
+
+    fun profileSupplyingPreference(launchProfileUuid: String?, key: String): SettingsProfile? =
+        launchOverlay(launchProfileUuid)?.takeIf { it.second.containsKey(key) }?.first
 
     private fun saveIfPossible(): Boolean {
         val context = appContext ?: return false

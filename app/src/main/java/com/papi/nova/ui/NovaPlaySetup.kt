@@ -1156,6 +1156,7 @@ internal enum class NovaPlaySetupRow {
     FACE_BUTTONS,
     /** Which saved settings profile this launch uses: a network rule's, or one picked once. */
     SETTINGS_PROFILE,
+    SETTINGS_ORIGINS,
     TUNING,
     STEAM_LAUNCH,
     STEAM_LIFETIME,

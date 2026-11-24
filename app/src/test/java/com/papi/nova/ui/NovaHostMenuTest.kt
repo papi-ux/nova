@@ -77,7 +77,7 @@ class NovaHostMenuTest {
     @Test
     fun anOfflineHostOffersWakingItFirst() {
         val items = menu(host { state = ComputerDetails.State.OFFLINE })
-        assertEquals(listOf("wake", "send_wol", "test_network", "wake_address", "details", "delete"), items.keys())
+        assertEquals(listOf("wake", "send_wol", "test_network", "wake_address", "details", "host_features", "delete"), items.keys())
         assertTrue((items[0] as NovaMenuItem.Action).emphasis)
         assertEquals(context.getString(R.string.pcview_menu_start_polaris), (items[0] as NovaMenuItem.Action).label)
     }
@@ -85,7 +85,7 @@ class NovaHostMenuTest {
     @Test
     fun anOfflineHostThatWantsPairingCanOnlyBeSentAWakePacket() {
         val items = menu(host { state = ComputerDetails.State.OFFLINE }, needsPairing = true)
-        assertEquals(listOf("send_wol", "test_network", "wake_address", "details", "delete"), items.keys())
+        assertEquals(listOf("send_wol", "test_network", "wake_address", "details", "host_features", "delete"), items.keys())
         assertTrue("the wake packet is the primary when it is all there is", (items[0] as NovaMenuItem.Action).emphasis)
     }
 
@@ -95,7 +95,7 @@ class NovaHostMenuTest {
         // offered, where its pairing code comes from: the console's page says Nova cannot check the
         // host before it opens anything (N6).
         val items = menu(host { pairState = PairingManager.PairState.NOT_PAIRED }, needsPairing = true)
-        assertEquals(listOf("pair", "pair_otp", "scan_qr", "server_config", "test_network", "wake_address", "details", "delete"), items.keys())
+        assertEquals(listOf("pair", "pair_otp", "scan_qr", "server_config", "test_network", "wake_address", "details", "host_features", "delete"), items.keys())
         assertTrue(items.first { it.key == "server_config" } is NovaMenuItem.Opens)
         val otp = items[1] as NovaMenuItem.Opens
         assertTrue("OTP pairing pushes its form in the host panel", otp.page() is NovaCommonPage.Form)
@@ -110,7 +110,7 @@ class NovaHostMenuTest {
     @Test
     fun anIdleHostWithALibraryLeadsWithTheLibrary() {
         val items = menu(host())
-        assertEquals(listOf("open_library", "app_list", "server_config", "test_network", "wake_address", "steam", "details", "delete"), items.keys())
+        assertEquals(listOf("open_library", "app_list", "server_config", "test_network", "wake_address", "steam", "details", "host_features", "delete"), items.keys())
         assertTrue((items[0] as NovaMenuItem.Action).emphasis)
     }
 
@@ -129,7 +129,7 @@ class NovaHostMenuTest {
                 libraryState = ComputerDetails.LibraryState.UNAVAILABLE
             },
         )
-        assertEquals(listOf("resume", "end_session", "app_list", "server_config", "test_network", "wake_address", "steam", "details", "delete"), items.keys())
+        assertEquals(listOf("resume", "end_session", "app_list", "server_config", "test_network", "wake_address", "steam", "details", "host_features", "delete"), items.keys())
         val end = items[1] as NovaMenuItem.Destructive
         assertEquals(context.getString(R.string.game_dialog_action_end_session), end.confirmLabel)
         assertEquals("ending a session stays on Stay", null, end.stayLabel)

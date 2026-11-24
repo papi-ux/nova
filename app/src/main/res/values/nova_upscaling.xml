@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Client upscaling for MediaCodec streams (#352): the setting, and the Stats Overlay line that says
+     whether it is in use and why not. Copy follows the shared #348-#352 UX contract: it reconstructs a
+     smaller stream at screen size, and makes no quality, latency or power claim before device
+     qualification. -->
+<resources>
+    <string name="title_mediacodec_upscaling">Client upscaling</string>
+    <string name="summary_mediacodec_upscaling">For a stream smaller than this screen. Uses extra GPU work.</string>
+
+    <string name="mediacodec_upscaling_off">Off</string>
+    <string name="mediacodec_upscaling_fsr1">FSR 1</string>
+    <string name="mediacodec_upscaling_sgsr1">SGSR 1</string>
+
+    <string-array name="mediacodec_upscaling_names">
+        <item>@string/mediacodec_upscaling_off</item>
+        <item>@string/mediacodec_upscaling_fsr1</item>
+        <item>@string/mediacodec_upscaling_sgsr1</item>
+    </string-array>
+    <string-array name="mediacodec_upscaling_values" translatable="false">
+        <item>off</item>
+        <item>fsr1</item>
+        <item>sgsr1</item>
+    </string-array>
+
+    <!-- Stats Overlay, only when the player chose an upscaler. The time runs from the decoder handing a
+         frame over to the GPU completing its upscaled draw, waits and polling included: an estimate of how
+         long the upscaler holds a frame, not the pass's GPU time alone and not a scanout time. -->
+    <string name="perf_overlay_mediacodec_upscaling_active">Client upscaling: %1$s, reconstructing %2$s at %3$s</string>
+    <string name="perf_overlay_mediacodec_upscaling_handover">Client upscaling: %1$.1f ms from hand-over to GPU completion per frame (estimate, waits included), %2$d frames replaced before drawing</string>
+    <string name="perf_overlay_mediacodec_upscaling_direct">Client upscaling: not used. %1$s</string>
+
+    <!-- Why it is not used, one sentence each. -->
+    <string name="mediacodec_upscaling_reason_screen_size">The stream is not smaller than the window at launch</string>
+    <string name="mediacodec_upscaling_reason_hdr">HDR and 10-bit play directly</string>
+    <string name="mediacodec_upscaling_reason_gpu_check">This device\'s GPU check failed</string>
+    <string name="mediacodec_upscaling_reason_size_changed">Stopped after the picture size changed</string>
+    <string name="mediacodec_upscaling_reason_fell_behind">Stopped after client upscaling fell behind; reconnect to retry</string>
+    <string name="mediacodec_upscaling_reason_gpu_error">Stopped after a GPU error; reconnect to retry</string>
+    <string name="mediacodec_upscaling_reason_fill">Fill plays directly; use Fit or Stretch</string>
+    <string name="mediacodec_upscaling_reason_aspect">In Fit, the stream\'s shape differs from this screen\'s</string>
+    <string name="mediacodec_upscaling_reason_pyrowave">PyroWave uses its own SGSR 1 setting</string>
+    <string name="mediacodec_upscaling_reason_rotated">Streams turned for portrait play directly</string>
+    <string name="mediacodec_upscaling_reason_transform">The decoder\'s picture layout isn\'t supported</string>
+    <string name="mediacodec_upscaling_reason_not_prepared">The screen wasn\'t prepared at this stream\'s size</string>
+</resources>

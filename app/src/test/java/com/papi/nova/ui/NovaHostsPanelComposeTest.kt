@@ -151,6 +151,9 @@ class NovaHostsPanelComposeTest {
         keys.back()
         rule.onNodeWithText(string(R.string.pcview_menu_details)).assertIsFocused()
 
+        // Host features (#348) follows Details on a line of its own, then Delete PC.
+        keys.press(NovaTestKeys.DOWN)
+        rule.onNodeWithText(string(R.string.nova_host_features_row)).assertIsFocused()
         keys.press(NovaTestKeys.DOWN)
         rule.onNodeWithText(string(R.string.pcview_menu_delete_pc)).assertIsFocused()
         // Delete PC splits in place, so it keeps a whole line for its pair and its warning (R3).
@@ -199,8 +202,9 @@ class NovaHostsPanelComposeTest {
         val keys = openHostMenu()
         rule.onNodeWithText(string(R.string.pcview_menu_nova_library)).assertIsFocused()
 
-        // Open Library, App List, Server Config, Test Network, Wake address, Steam, Details, then Delete.
-        repeat(7) { keys.press(NovaTestKeys.DOWN) }
+        // Open Library, App List, Server Config, Test Network, Wake address, Steam, Details, Host
+        // features, then Delete.
+        repeat(8) { keys.press(NovaTestKeys.DOWN) }
         rule.onNodeWithText(string(R.string.pcview_menu_delete_pc)).assertIsFocused()
         keys.press(NovaTestKeys.CENTER)
         rule.onNodeWithText(string(R.string.nova_panel_keep)).assertIsFocused()
@@ -216,7 +220,7 @@ class NovaHostsPanelComposeTest {
     fun deletePcIsConfirmedByARightAAfterTheGuardAndDeletesTheHost() {
         val keys = openHostMenu()
         rule.mainClock.autoAdvance = false
-        repeat(7) { keys.press(NovaTestKeys.DOWN) }
+        repeat(8) { keys.press(NovaTestKeys.DOWN) }
         rule.frames(4)
         rule.onNodeWithText(string(R.string.pcview_menu_delete_pc)).assertIsFocused()
 

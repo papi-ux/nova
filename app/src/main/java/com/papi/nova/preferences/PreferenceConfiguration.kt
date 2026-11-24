@@ -7,6 +7,7 @@ import android.os.Build
 import android.view.Display
 import androidx.preference.PreferenceManager
 import com.papi.nova.BuildConfig
+import com.papi.nova.binding.video.MediaCodecUpscalerPolicy
 import com.papi.nova.nvstream.jni.MoonBridge
 import com.papi.nova.profiles.ProfilesManager
 import com.papi.nova.utils.AndroidStreamDisplayTarget
@@ -100,6 +101,9 @@ class PreferenceConfiguration {
 
     /** #304: SGSR 1 upscaling for PyroWave SDR. Read as off in builds without experimental codecs. */
     @JvmField var pyrowaveSgsr1 = false
+
+    /** #352: FSR 1 or SGSR 1 for MediaCodec SDR streams. Read as off in builds without experimental codecs. */
+    @JvmField var mediaCodecUpscaling = MediaCodecUpscalerPolicy.Mode.OFF
     @JvmField var enablePip = false
     @JvmField var enablePerfOverlay = false
     @JvmField var enablePerfLogging = false
@@ -229,6 +233,7 @@ class PreferenceConfiguration {
         private const val LEGACY_DISABLE_FRAME_DROP_PREF_STRING = "checkbox_disable_frame_drop"
         private const val ENABLE_HDR_PREF_STRING = "checkbox_enable_hdr"
         const val PYROWAVE_SGSR1_PREF_STRING = "checkbox_pyrowave_sgsr1"
+        const val MEDIACODEC_UPSCALING_PREF_STRING = "list_mediacodec_upscaling"
         private const val ENABLE_PIP_PREF_STRING = "checkbox_enable_pip"
         // Public: Game persists the in-stream Stats Overlay toggle under this key.
         const val ENABLE_PERF_OVERLAY_STRING = "checkbox_enable_perf_overlay"
@@ -331,6 +336,7 @@ class PreferenceConfiguration {
          */
         private const val DEFAULT_ENABLE_HDR = false
         const val DEFAULT_PYROWAVE_SGSR1 = false
+        const val DEFAULT_MEDIACODEC_UPSCALING = "off"
         private const val DEFAULT_ENABLE_PIP = false
         private const val DEFAULT_ENABLE_PERF_OVERLAY = false
         private const val DEFAULT_ENABLE_PERF_LOGGING = false
@@ -958,6 +964,14 @@ class PreferenceConfiguration {
             // Ignored unless this build offers experimental codecs, the same rule as PyroWave itself.
             config.pyrowaveSgsr1 = BuildConfig.EXPERIMENTAL_CODECS &&
                 prefs.getBoolean(PYROWAVE_SGSR1_PREF_STRING, DEFAULT_PYROWAVE_SGSR1)
+            // The same rule: off unless this build offers experimental codecs, until it is qualified.
+            config.mediaCodecUpscaling = if (BuildConfig.EXPERIMENTAL_CODECS) {
+                MediaCodecUpscalerPolicy.Mode.fromPreference(
+                    prefs.getString(MEDIACODEC_UPSCALING_PREF_STRING, DEFAULT_MEDIACODEC_UPSCALING),
+                )
+            } else {
+                MediaCodecUpscalerPolicy.Mode.OFF
+            }
             config.enablePip = prefs.getBoolean(ENABLE_PIP_PREF_STRING, DEFAULT_ENABLE_PIP)
             config.enablePerfOverlay = prefs.getBoolean(ENABLE_PERF_OVERLAY_STRING, DEFAULT_ENABLE_PERF_OVERLAY)
             config.enablePerfLogging = prefs.getBoolean(ENABLE_PERF_LOGGING, DEFAULT_ENABLE_PERF_LOGGING)

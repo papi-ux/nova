@@ -121,6 +121,7 @@ object NovaStreamRecap {
         val last: LastSample?,
         /** Null with fewer than two valid readings: there is no line to draw. */
         val fpsTrail: FpsTrail? = null,
+        val networkEvidence: NovaNetworkEvidence.Snapshot? = null,
     ) {
         val mediaSampled: Boolean get() = acceptedSamples > 0
 
@@ -274,7 +275,8 @@ object NovaStreamRecap {
          * The recap, once: null if the connection never started or it was already finished. Reads
          * only what was accumulated; nothing from the stream after its teardown.
          */
-        fun finish(end: End, errorCode: Int?, endElapsed: Long, endedAtUtc: String): Recap? {
+        fun finish(end: End, errorCode: Int?, endElapsed: Long, endedAtUtc: String,
+            networkEvidence: NovaNetworkEvidence.Snapshot? = null): Recap? {
             if (finished) return null
             finished = true
             val launched = launch ?: return null
@@ -289,6 +291,7 @@ object NovaStreamRecap {
             }?.let { Loss(intervals = 0, framesExpected = it.framesExpected, framesLost = it.framesLost) }
             return Recap(
                 generation = generation,
+                networkEvidence = networkEvidence,
                 endedAtUtc = endedAtUtc,
                 end = end,
                 errorCode = errorCode.takeIf { end == End.ERROR },
