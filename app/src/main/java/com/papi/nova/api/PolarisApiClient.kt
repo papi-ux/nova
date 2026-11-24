@@ -622,6 +622,16 @@ class PolarisApiClient @JvmOverloads constructor(
             return space.target != "big-picture-v1" && game.coverUrl.isBlank() && game.artwork == null
         }
 
+        private val utilityIds = setOf(
+            "8902cb19-674a-403d-a587-41b092e900ba", "eaac6159-089a-46a9-9e24-6436885f6610",
+            "8cb5c136-da67-4f99-b4a1-f9cd35005cf4", "e16cbe1b-295d-4632-9a76-ec4180c857d3",
+        )
+
+        internal fun usesGameTitleCard(game: PolarisGame): Boolean =
+            game.space == null && !game.steamBigPicture && !com.papi.nova.manager.WorkerLaunchContract.isProfileApp(game.id) &&
+                game.id.lowercase() !in utilityIds && game.source != "desktop" &&
+                game.category !in setOf("desktop", "utility", "launcher")
+
         @JvmStatic
         fun selectArtworkUrl(
             host: String,
@@ -3166,6 +3176,7 @@ class PolarisApiClient @JvmOverloads constructor(
     private data class ArtworkLoadSpec(
         val gameId: String,
         val gameName: String,
+        val ordinaryGame: Boolean,
         val kind: String,
         val imageUrl: String?,
         val revision: String,
@@ -3206,6 +3217,7 @@ class PolarisApiClient @JvmOverloads constructor(
         return ArtworkLoadSpec(
             gameId = game.id,
             gameName = game.name,
+            ordinaryGame = usesGameTitleCard(game),
             kind = normalizedKind,
             imageUrl = imageUrl,
             revision = revision,
@@ -3274,7 +3286,8 @@ class PolarisApiClient @JvmOverloads constructor(
         // A poster still names its game while artwork is loading or unavailable. Real
         // artwork, including the existing stale-disk fallback, replaces this image.
         if (spec.kind == PolarisGame.ARTWORK_KIND_POSTER) {
-            view.setImageDrawable(com.papi.nova.ui.NovaTitleCardDrawable(view.context, spec.gameName))
+            view.setImageDrawable(if (spec.ordinaryGame) com.papi.nova.ui.PolarisGamePoster(view.context, spec.gameName)
+                else com.papi.nova.ui.NovaUtilityTitleCard(view.context, spec.gameName))
         } else {
             view.setImageResource(R.drawable.nova_cover_placeholder)
         }
@@ -3296,7 +3309,7 @@ class PolarisApiClient @JvmOverloads constructor(
             view.setTag(R.id.nova_artwork_request_key, "title-card:${game.id}:${game.name}")
             (view.getTag(R.id.nova_artwork_job) as? Job)?.cancel()
             view.setTag(R.id.nova_artwork_job, null)
-            view.setImageDrawable(com.papi.nova.ui.NovaTitleCardDrawable(view.context, game.name))
+            view.setImageDrawable(com.papi.nova.ui.NovaUtilityTitleCard(view.context, game.name))
             return
         }
         val spec = buildArtworkLoadSpec(game, kind)

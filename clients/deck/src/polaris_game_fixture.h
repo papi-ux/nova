@@ -63,6 +63,7 @@ struct PolarisGameFixture {
     DeckStreamCapabilities streamCapabilities;
     DeckDisplayPlanner displayPlanner;
     std::optional<bool> posterAvailable;
+    bool steamBigPicture = false;
 };
 
 struct PolarisGameLibraryFixture {

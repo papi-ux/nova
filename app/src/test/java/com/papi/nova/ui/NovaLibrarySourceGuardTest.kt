@@ -1643,7 +1643,7 @@ class NovaLibrarySourceGuardTest {
                 card.contains("val lift by animateDpAsState(") &&
                 card.contains("targetValue = if (visualFocused && layoutMode != NovaLibraryLayoutMode.STAGE) NovaPosterFocusedLift else 0.dp") &&
                 artwork.contains("translationY = -lift.toPx()") &&
-                artwork.contains("this.alpha = alpha") &&
+                artwork.contains("this.alpha = if (solidTitle) 1f else alpha") &&
                 artwork.contains("NovaPanelMetrics.FocusRingWidth") &&
                 artwork.contains("tween(durationMillis = NovaPanelMetrics.FocusMillis)")
         )

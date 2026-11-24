@@ -17,15 +17,10 @@ import android.text.TextPaint
 import androidx.appcompat.content.res.AppCompatResources
 import com.papi.nova.R
 
-/**
- * The poster of a game that has none: the placeholder every such game shares, with its name on it.
- *
- * Box art names its game, so posters carry no text of their own and the poster card draws none
- * over them. A title the host has no artwork for would otherwise be the same blank tile as every
- * other one, and a Heroic or Lutris library was a row of tiles nobody could tell apart. This is
- * that game's poster, so it shows wherever a poster does and the artwork stays free of overlays.
- */
-internal class NovaTitleCardDrawable(context: Context, val title: String) : Drawable() {
+internal sealed class NovaTitleCardDrawable(val title: String) : Drawable()
+
+/** Space and host utility entries keep their original Nova presentation. */
+internal class NovaUtilityTitleCard(context: Context, title: String) : NovaTitleCardDrawable(title) {
     private val backdrop = (AppCompatResources.getDrawable(context, R.drawable.nova_cover_placeholder)?.mutate() as? LayerDrawable)?.apply {
         findDrawableByLayerId(R.id.nova_title_card_mark)?.alpha = 65
     }

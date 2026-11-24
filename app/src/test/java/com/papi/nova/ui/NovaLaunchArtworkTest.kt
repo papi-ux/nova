@@ -96,7 +96,7 @@ class NovaLaunchArtworkTest {
         view.setImageBitmap(artwork)
         assertSame(artwork, reported.last())
 
-        view.setImageDrawable(NovaTitleCardDrawable(context, "Celeste"))
+        view.setImageDrawable(PolarisGamePoster(context, "Celeste"))
         assertNull("a title card is not artwork", reported.last())
 
         // Big Picture's bundled Steam mark arrives by resource, which a framework ImageView

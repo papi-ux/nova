@@ -138,6 +138,7 @@ struct DeckPolarisGame {
     std::string launchAsUnavailableReason;
     bool launchFollowsHostDefault = true;
     std::optional<bool> posterAvailable;
+    bool steamBigPicture = false;
 };
 
 struct DeckPolarisGamesPage {

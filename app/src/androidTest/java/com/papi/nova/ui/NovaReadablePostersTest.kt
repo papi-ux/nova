@@ -99,11 +99,20 @@ class NovaReadablePostersTest {
                     loaded(0)
                     ui.onNodeWithTag("nova-library-toolbar-options").performSemanticsAction(SemanticsActions.RequestFocus)
                     ui.onNodeWithTag("nova-library-toolbar-options").assertIsFocused()
-                    for (index in 0..3) ui.onNodeWithTag("nova-poster-${host.ids[index]}").assertIsNotFocused()
-                    observations += "toolbar Options owns focus while all four missing posters show their titles"
-                    capture("01-library-before-focus")
-                    loaded(3)
-                    capture("02-library-long-title")
+                    fun recordVisible(name: String, index: Int) {
+                        loaded(index)
+                        ui.onNodeWithTag("nova-library-toolbar-options").assertIsFocused()
+                        val game = ui.onNodeWithTag("nova-poster-${host.ids[index]}")
+                        game.assertIsNotFocused()
+                        val bounds = ui.onNodeWithTag("nova-poster-art-${host.ids[index]}", true)
+                            .fetchSemanticsNode().boundsInWindow
+                        observations += "$name ${host.ids[index]} unfocused $bounds"
+                        capture(name)
+                    }
+                    recordVisible("01-library-before-focus", 0)
+                    recordVisible("02-library-long-title", 3)
+                    recordVisible("02b-library-rtl", 2)
+                    recordVisible("02c-textless-namesake", 4)
                     assertEquals(host.names.take(4).map { "title $it" } + listOf("image monochrome", "image manual"), before)
                     assertFalse(host.trace().any { it.startsWith("GET /polaris/v1/games/${host.ids[0]}/cover ") })
                     assertTrue(host.trace().any { it.contains("/${host.ids[1]}/cover 200 680 ") })

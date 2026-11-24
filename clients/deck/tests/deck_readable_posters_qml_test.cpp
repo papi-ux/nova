@@ -140,18 +140,30 @@ int main(int argc, char** argv) {
         QQuickItem* image = nullptr;
         const auto ready = [&] {
             auto* button = named(ids[index]);
-            // Match the actual delegate children on the accepted base as well as the named selectors.
-            image = find(button, [](auto* i) { return i->property("source").isValid() && i->property("asynchronous").toBool(); });
-            title = find(button, [&](auto* i) { return i->property("text").toString() == titles[index]; });
-            return image && title && image->property("status").toInt() != 2;
+            image = named("poster-art-" + ids[index]);
+            title = named("poster-title-" + ids[index]);
+            return button && image && image->property("status").toInt() != 2 &&
+                (image->property("status").toInt() == 1 || (title && title->isVisible()));
         };
         require(QTest::qWaitFor(ready, 5000), "tile did not settle " + ids[index]);
-        const bool fallback = title->isVisible();
+        const bool fallback = title && title->isVisible();
         std::cout << "readback " << ids[index].toStdString() << " " << titles[index].toStdString()
-                  << " status=" << image->property("status").toInt() << " title=" << fallback
-                  << " lines=" << title->property("lineCount").toInt() << std::endl;
-        if (fallback) require(!title->property("truncated").toBool() && title->property("contentHeight").toReal() <= title->height() + 1,
-                              "full title exceeds the card " + ids[index]);
+                  << " status=" << image->property("status").toInt() << " title=" << fallback << std::endl;
+        if (fallback) {
+            auto* mark = named("poster-mark-" + ids[index]);
+            auto* rule = named("poster-rule-" + ids[index]);
+            const auto* field = title->parentItem();
+            require(mark && rule && field && title->property("text").toString() == titles[index] &&
+                    !title->property("truncated").toBool() && title->property("contentHeight").toReal() <= title->height() + 1,
+                    "full title or brand missing " + ids[index]);
+            require(mark->property("status").toInt() == 1 && field->property("color").value<QColor>() == QColor("#2A2840") &&
+                    std::abs(title->y() + title->height() - field->height() * 0.775) < 1 &&
+                    std::abs(mark->width() - field->width() * 0.28) < 1 && rule->y() >= mark->y() + mark->height(),
+                    "cover bounds or brand asset incorrect " + ids[index]);
+            const bool rtl = titles[index].isRightToLeft();
+            require(std::abs(mark->x() - field->width() * (rtl ? 0.62 : 0.1)) < 1 &&
+                    std::abs(rule->x() - field->width() * (rtl ? 0.81 : 0.1)) < 1, "wrong reading direction " + ids[index]);
+        }
         return fallback;
     };
     auto* filter = named("library-filter-all");

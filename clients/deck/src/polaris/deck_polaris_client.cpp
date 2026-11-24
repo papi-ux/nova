@@ -138,6 +138,7 @@ DeckPolarisGame parseGame(const QJsonObject& object) {
     game.steamAppid = toStd(object.value(v1::game::steam_appid).toString());
     game.category = toStd(object.value(v1::game::category).toString());
     game.coverUrl = toStd(object.value(v1::game::cover_url).toString());
+    game.steamBigPicture = object.value("steam_big_picture").toBool();
     const auto posterAvailable = object.value(v1::game::poster_available);
     if (posterAvailable.isBool()) game.posterAvailable = posterAvailable.toBool();
     game.installed = object.value(v1::game::installed).toBool(true);

@@ -85,3 +85,15 @@ function moreFilters(games) {
     genres.sort(compare)
     return categories.concat(genres.slice(0, 10).map(genre => ({ id: genre, title: genre, primary: "genre", section: "Genre" })))
 }
+
+var utilityIds = [
+    "8902cb19-674a-403d-a587-41b092e900ba", "eaac6159-089a-46a9-9e24-6436885f6610",
+    "8cb5c136-da67-4f99-b4a1-f9cd35005cf4", "e16cbe1b-295d-4632-9a76-ec4180c857d3",
+    "706f6c61-7269-4373-8000-6d756c746973", "1347244801"
+]
+
+function usesGameTitleCard(game) {
+    return !game.spaceId && !String(game.id).startsWith("space.") && !game.steamBigPicture
+        && !utilityIds.includes(String(game.id).toLowerCase()) && game.source !== "desktop"
+        && !["desktop", "utility", "launcher"].includes(game.category)
+}
