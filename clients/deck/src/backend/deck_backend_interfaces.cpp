@@ -714,6 +714,7 @@ DeckPublicReadOnlyHostLibraryState buildReadOnlyHostLibraryState(
             .lastLaunched = game.lastLaunched,
             .gameTime = game.gameTime,
             .spaceId = game.spaceId, .spaceName = game.spaceName,
+            .steamBigPicture = game.steamBigPicture,
             .artworkKey = game.artwork.key,
             .logoScale = game.artwork.logoScale, .logoX = game.artwork.logoX, .logoY = game.artwork.logoY,
             .launchPolicy = game.launchPolicy,

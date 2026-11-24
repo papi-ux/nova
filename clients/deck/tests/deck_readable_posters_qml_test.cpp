@@ -95,7 +95,9 @@ int main(int argc, char** argv) {
         for (const auto& game : parsed->games) {
             snapshot.library.games.push_back(backend::toLibraryGame(game));
             shown << QVariantMap{{"id", QString::fromStdString(game.id)}, {"appId", game.appId},
-                                 {"title", QString::fromStdString(game.name)}, {"source", "manual"}};
+                                 {"title", QString::fromStdString(game.name)}, {"source", QString::fromStdString(game.source)},
+                                 {"category", QString::fromStdString(game.category)}, {"spaceId", QString::fromStdString(game.spaceId)},
+                                 {"steamBigPicture", snapshot.library.games.back().steamBigPicture}};
         }
         return provider->publish(snapshot, resolver, shown);
     };
@@ -140,18 +142,30 @@ int main(int argc, char** argv) {
         QQuickItem* image = nullptr;
         const auto ready = [&] {
             auto* button = named(ids[index]);
-            // Match the actual delegate children on the accepted base as well as the named selectors.
-            image = find(button, [](auto* i) { return i->property("source").isValid() && i->property("asynchronous").toBool(); });
-            title = find(button, [&](auto* i) { return i->property("text").toString() == titles[index]; });
-            return image && title && image->property("status").toInt() != 2;
+            image = named("poster-art-" + ids[index]);
+            title = named("poster-title-" + ids[index]);
+            return button && image && image->property("status").toInt() != 2 &&
+                (image->property("status").toInt() == 1 || (title && title->isVisible()));
         };
         require(QTest::qWaitFor(ready, 5000), "tile did not settle " + ids[index]);
-        const bool fallback = title->isVisible();
+        const bool fallback = title && title->isVisible();
         std::cout << "readback " << ids[index].toStdString() << " " << titles[index].toStdString()
-                  << " status=" << image->property("status").toInt() << " title=" << fallback
-                  << " lines=" << title->property("lineCount").toInt() << std::endl;
-        if (fallback) require(!title->property("truncated").toBool() && title->property("contentHeight").toReal() <= title->height() + 1,
-                              "full title exceeds the card " + ids[index]);
+                  << " status=" << image->property("status").toInt() << " title=" << fallback << std::endl;
+        if (fallback) {
+            auto* mark = named("poster-mark-" + ids[index]);
+            auto* rule = named("poster-rule-" + ids[index]);
+            const auto* field = title->parentItem();
+            require(mark && rule && field && title->property("text").toString() == titles[index] &&
+                    !title->property("truncated").toBool() && title->property("contentHeight").toReal() <= title->height() + 1,
+                    "full title or brand missing " + ids[index]);
+            require(mark->property("status").toInt() == 1 && field->property("color").value<QColor>() == QColor("#2A2840") &&
+                    std::abs(title->y() + title->height() - field->height() * 0.775) < 1 &&
+                    std::abs(mark->width() - field->width() * 0.28) < 1 && rule->y() >= mark->y() + mark->height(),
+                    "cover bounds or brand asset incorrect " + ids[index]);
+            const bool rtl = titles[index].isRightToLeft();
+            require(std::abs(mark->x() - field->width() * 0.1) < 1 &&
+                    std::abs(rule->x() - field->width() * (rtl ? 0.81 : 0.1)) < 1, "wrong reading direction " + ids[index]);
+        }
         return fallback;
     };
     auto* filter = named("library-filter-all");
@@ -205,4 +219,28 @@ int main(int argc, char** argv) {
     open();
     require(!inspect(0) && !inspect(4) && !inspect(5), "reopen lost saved or same-name cover");
     capture("05-reopened");
+
+    // A publisher utility can lose its image. Its title also belongs to an unrelated game.
+    auto controls = rows;
+    for (int i = 0; i < 4; ++i) {
+        auto row = controls[i].toObject();
+        row["name"] = "Steam Big Picture";
+        row["poster_available"] = false;
+        if (i == 0) row["steam_big_picture"] = true;
+        if (i == 2) row["category"] = "utility";
+        if (i == 3) row["source"] = "desktop";
+        controls[i] = row;
+    }
+    page["games"] = controls;
+    published = publish();
+    require(QMetaObject::invokeMethod(root.get(), "refresh", Q_ARG(QVariant, published)), "utility controls unavailable");
+    require(QTest::qWaitFor([&] {
+        for (int i = 0; i < 4; ++i) {
+            auto* title = named("poster-title-" + ids[i]);
+            if (!title || !title->isVisible() || title->property("text").toString() != "Steam Big Picture") return false;
+            if ((named("poster-mark-" + ids[i]) != nullptr) != (i == 1)) return false;
+        }
+        return true;
+    }, 5000), "utility status or ordinary same-title game was misclassified");
+    capture("06-utility-and-game-namesakes");
 }

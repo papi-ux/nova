@@ -905,10 +905,16 @@ if(NOVA_DECK_BUILD_QT_SHELL)
         set_source_files_properties(qml/NovaHudPreferences.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
         set_source_files_properties(qml/NovaStreamPreferences.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
         set_source_files_properties(qml/NovaLocalTime.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+        qt_add_resources(nova-deck polaris_cover_font
+            PREFIX "/polaris/covers" BASE "${CMAKE_CURRENT_SOURCE_DIR}/../../app/src/main/res/font"
+            FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../app/src/main/res/font/polaris_cover_bold.ttf")
+        qt_add_resources(nova-deck polaris_cover_license
+            PREFIX "/licenses" BASE "${CMAKE_CURRENT_SOURCE_DIR}/../../app/src/main/assets/licenses"
+            FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../app/src/main/assets/licenses/OFL-Inter.txt")
         qt_add_qml_module(nova-deck
             URI Nova.Deck
             VERSION 0.1
-            RESOURCES packaging/flatpak/com.papi_ux.Nova.svg
+            RESOURCES packaging/flatpak/com.papi_ux.Nova.svg qml/artwork/logo-polaris.svg
             QML_FILES
                 qml/NovaTheme.qml
                 qml/NovaHudPreferences.qml
@@ -948,6 +954,7 @@ if(NOVA_DECK_BUILD_QT_SHELL)
                 qml/LibraryLayout.js
                 qml/Main.qml
                 qml/LibraryBrowser.qml
+                qml/PolarisGamePoster.qml
                 qml/DestinationPicker.qml
                 qml/AudioSettings.qml
                 qml/RumbleSettings.qml

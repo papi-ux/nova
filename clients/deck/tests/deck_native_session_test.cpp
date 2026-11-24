@@ -2489,6 +2489,7 @@ void testDeadzoneSnapshotAndRelease() {
     controller.setInputFocus(true); controller.resumeInput();
     require(controller.controllerHint().contains("Release"),"anti-deadzone leaked held input on focus return");
     controller.updateController({},false); until([&] { return input.lastIs({{},false}); });
+    require(controller.controllerHint().isEmpty(), "disconnect left a routine controller notice over the game");
     controller.updateController({.leftX=328},true);
     require(controller.controllerHint().contains("Release"),"replug armed held anti-deadzone input");
     controller.updateController({},true); controller.updateController({.leftX=-32768,.rightX=32767},true);
@@ -2678,6 +2679,7 @@ void testForwardedInputAndFocus() {
     InputRecorder input(driver);
     DeckNativeSessionController controller(true, host.resolver(), driver, input.sender());
     controller.setInputFocus(true);
+    require(controller.controllerHint().isEmpty(), "keyboard and mouse play displayed a controller notice");
     controller.updateController({.buttons = A_FLAG}, true);
     require(controller.start("host", "game"), "start rejected");
     until([&]() { return phase(controller) == "active"; });
