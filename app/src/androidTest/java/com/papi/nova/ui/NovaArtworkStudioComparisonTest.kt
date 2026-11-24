@@ -3,15 +3,10 @@ package com.papi.nova.ui
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
@@ -37,6 +32,8 @@ class NovaArtworkStudioComparisonTest {
     private val roles = mapOf("poster" to Color.GREEN, "hero" to Color.RED, "logo" to Color.MAGENTA, "icon" to Color.YELLOW)
     private val roleDescriptions = mapOf("poster" to R.string.nova_artwork_preview_poster, "hero" to R.string.nova_artwork_preview_hero,
         "logo" to R.string.nova_artwork_preview_logo, "icon" to R.string.nova_artwork_preview_icon)
+    private fun choiceColor(choice: PolarisArtworkChoice) =
+        if (choice.previewUrl == "/candidate/2/poster") Color.BLUE else Color.CYAN
     private val match = PolarisArtworkMatchCandidate("steamgriddb", "701", "Lantern Crossing")
     private fun game(id: String): PolarisGame {
         fun asset(kind: String) = PolarisGame.ArtworkAsset("/games/$id/artwork/$kind", cached = true)
@@ -80,44 +77,44 @@ class NovaArtworkStudioComparisonTest {
         }
         rule.setContent {
             NovaComposeTheme {
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val height = maxHeight
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        NovaArtworkStudio(
-                            state = state, initialQuery = saved.name, fillsDestination = true, fitHeight = height,
-                            onRefresh = { state = state.copy(working = false) },
-                            onSearch = { edit(NovaArtworkStudioAction.SearchLoaded(listOf(match, highlighted), "")) },
-                            onIdentitySelected = { edit(NovaArtworkStudioAction.IdentitySelected(it)); choices("poster") },
-                            onChangeIdentity = { edit(NovaArtworkStudioAction.IdentityChangeRequested) },
-                            onKindSelected = ::choices, onChoiceSelected = { edit(NovaArtworkStudioAction.ChoiceSelected(it)) },
-                            onEdit = ::edit,
-                            onApply = { candidate, picked ->
-                                assertEquals(match.providerGameId, candidate.providerGameId)
-                                applied.add(saved.id to picked)
-                                val old = requireNotNull(saved.artwork)
-                                saved = saved.copy(artwork = old.copy(
-                                    revision = "applied", assets = old.assets.copy(poster = game(saved.id).posterArtwork),
-                                    match = PolarisGame.ArtworkMatch(source = candidate.provider, providerGameId = candidate.providerGameId,
-                                        title = candidate.title, manual = true),
-                                    override = PolarisGame.ArtworkOverride(active = true, kinds = picked.keys.toList()),
-                                ))
-                                state = NovaArtworkStudioState.from(saved)
-                            },
-                            onClear = {
-                                cleared.add(saved.id)
-                                val old = requireNotNull(saved.artwork)
-                                saved = saved.copy(artwork = old.copy(revision = "cleared", assets = old.assets.copy(poster = null),
-                                    override = PolarisGame.ArtworkOverride()))
-                                state = NovaArtworkStudioState.from(saved)
-                            },
-                            onTransform = { _, _, _ -> }, candidatePreviewLoader = { _, _ -> },
-                            currentArtworkPresentationKey = { "${saved.id}:${saved.artwork?.revision}:$it" },
-                            currentArtworkLoader = { view, kind ->
-                                view.setBackgroundColor(if (saved.artwork?.revision == "applied" && kind == "poster") Color.CYAN else roles.getValue(kind))
-                            },
-                            choicePreviewLoader = { view, _ -> view.setBackgroundColor(Color.CYAN) },
-                        )
-                    }
+                NovaGameDetailFullScreen(
+                    eyebrow = label(R.string.nova_artwork_studio_title), headline = saved.name,
+                    scrollState = rememberScrollState(), onDismiss = { edit(NovaArtworkStudioAction.EditingCancelled) },
+                ) { height ->
+                    NovaArtworkStudio(
+                        state = state, initialQuery = saved.name, fillsDestination = true, fitHeight = height,
+                        onRefresh = { state = state.copy(working = false) },
+                        onSearch = { edit(NovaArtworkStudioAction.SearchLoaded(listOf(match, highlighted), "")) },
+                        onIdentitySelected = { edit(NovaArtworkStudioAction.IdentitySelected(it)); choices("poster") },
+                        onChangeIdentity = { edit(NovaArtworkStudioAction.IdentityChangeRequested) },
+                        onKindSelected = ::choices, onChoiceSelected = { edit(NovaArtworkStudioAction.ChoiceSelected(it)) },
+                        onEdit = ::edit,
+                        onApply = { candidate, picked ->
+                            assertEquals(match.providerGameId, candidate.providerGameId)
+                            applied.add(saved.id to picked)
+                            val old = requireNotNull(saved.artwork)
+                            saved = saved.copy(artwork = old.copy(
+                                revision = "applied", assets = old.assets.copy(poster = game(saved.id).posterArtwork),
+                                match = PolarisGame.ArtworkMatch(source = candidate.provider, providerGameId = candidate.providerGameId,
+                                    title = candidate.title, manual = true),
+                                override = PolarisGame.ArtworkOverride(active = true, kinds = picked.keys.toList()),
+                            ))
+                            state = NovaArtworkStudioState.from(saved)
+                        },
+                        onClear = {
+                            cleared.add(saved.id)
+                            val old = requireNotNull(saved.artwork)
+                            saved = saved.copy(artwork = old.copy(revision = "cleared", assets = old.assets.copy(poster = null),
+                                override = PolarisGame.ArtworkOverride()))
+                            state = NovaArtworkStudioState.from(saved)
+                        },
+                        onTransform = { _, _, _ -> }, candidatePreviewLoader = { _, _ -> },
+                        currentArtworkPresentationKey = { "${saved.id}:${saved.artwork?.revision}:$it" },
+                        currentArtworkLoader = { view, kind ->
+                            view.setBackgroundColor(if (saved.artwork?.revision == "applied" && kind == "poster") choiceColor(applied.last().second.getValue(kind)) else roles.getValue(kind))
+                        },
+                        choicePreviewLoader = { view, choice -> view.setBackgroundColor(choiceColor(choice)) },
+                    )
                 }
             }
         }
@@ -128,9 +125,11 @@ class NovaArtworkStudioComparisonTest {
         composition()
         capture("01-saved")
         clickDescription(label(R.string.nova_artwork_refresh_description))
+        val field = rule.onNodeWithContentDescription(label(R.string.nova_artwork_search_title))
+        field.performScrollTo().performTouchInput { click() }
         rule.onNode(hasSetTextAction()).performTextReplacement("Lantern")
         composition()
-        clickDescription(label(R.string.nova_artwork_search_description))
+        field.performImeAction()
         val candidate = rule.onAllNodesWithContentDescription(label(R.string.nova_artwork_select_identity_description, match.title))[0]
         candidate.performScrollTo().performSemanticsAction(SemanticsActions.RequestFocus)
         composition()
@@ -140,9 +139,13 @@ class NovaArtworkStudioComparisonTest {
         composition()
         firstButton.performKeyInput { pressKey(Key.DirectionCenter) }
         composition(roles.keys)
+        rule.onNodeWithContentDescription(label(R.string.nova_artwork_undo_choice_description, "Poster", 1)).assertIsFocused()
+        rule.onNodeWithTag("artwork-draft").performScrollTo()
         capture("02-poster-draft")
         clickDescription(second)
         composition(roles.keys)
+        rule.onNodeWithTag("artwork-draft").performScrollTo()
+        capture("02b-poster-alternative")
         clickDescription(label(R.string.nova_artwork_undo_choice_description, "Poster", 2))
         composition()
         clickDescription(first)
@@ -150,6 +153,7 @@ class NovaArtworkStudioComparisonTest {
         composition()
         clickText(R.string.nova_artwork_clear_match)
         composition(roles.keys - "poster")
+        rule.onNodeWithTag("artwork-draft").performScrollTo()
         capture("03-clear-draft")
         clickDescription(label(R.string.nova_artwork_studio_cancel_description))
         composition()
@@ -163,11 +167,13 @@ class NovaArtworkStudioComparisonTest {
         clickDescription(second)
         clickDescription(label(R.string.nova_artwork_studio_apply_description))
         composition()
+        rule.onNodeWithTag("artwork-saved").performScrollTo()
+        capture("03b-applied")
         assertEquals(listOf("first"), cleared)
         assertEquals(listOf("first" to mapOf("poster" to PolarisArtworkChoice("poster", "poster-2", "/candidate/2/poster", Long.MAX_VALUE))), applied)
         rule.runOnIdle { saved = game("second"); state = NovaArtworkStudioState.from(saved) }
         composition()
-        rule.onNode(hasSetTextAction()).assertTextContains(match.title)
+        rule.onNodeWithContentDescription(label(R.string.nova_artwork_search_title)).assertTextContains(match.title)
         capture("04-namesake")
     }
 }
