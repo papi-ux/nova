@@ -20,7 +20,7 @@ Rectangle {
         source: "artwork/logo-polaris.svg"
         width: cover.width * 0.28
         height: width * 649.6 / 713.3
-        x: name.effectiveHorizontalAlignment === Text.AlignRight ? cover.width * 0.9 - width : cover.width * 0.1
+        x: cover.width * 0.1
         y: cover.height * 56 / 600
         sourceSize.width: Math.max(1, Math.ceil(width * Screen.devicePixelRatio))
         fillMode: Image.PreserveAspectFit

@@ -161,7 +161,7 @@ int main(int argc, char** argv) {
                     std::abs(mark->width() - field->width() * 0.28) < 1 && rule->y() >= mark->y() + mark->height(),
                     "cover bounds or brand asset incorrect " + ids[index]);
             const bool rtl = titles[index].isRightToLeft();
-            require(std::abs(mark->x() - field->width() * (rtl ? 0.62 : 0.1)) < 1 &&
+            require(std::abs(mark->x() - field->width() * 0.1) < 1 &&
                     std::abs(rule->x() - field->width() * (rtl ? 0.81 : 0.1)) < 1, "wrong reading direction " + ids[index]);
         }
         return fallback;

@@ -21,10 +21,7 @@ internal class PolarisGamePoster(context: Context, title: String) : NovaTitleCar
     private val field = Paint().apply { color = 0xff2a2840.toInt() }
     private val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xff7c73ff.toInt() }
     private val mark = AppCompatResources.getDrawable(context, R.drawable.polaris_cover_mark)!!.mutate()
-    private val ink = TextPaint(TextView(context).apply {
-        typeface = ResourcesCompat.getFont(context, R.font.polaris_cover_bold)
-        letterSpacing = -0.025f
-    }.paint).apply { color = 0xffc8d6e5.toInt(); isAntiAlias = true }
+    private val ink = TextPaint(coverPaint(context))
     private var nameLayout: StaticLayout? = null
 
     override fun onBoundsChange(bounds: Rect) {
@@ -44,8 +41,7 @@ internal class PolarisGamePoster(context: Context, title: String) : NovaTitleCar
             layout = layoutName(nameWidth)
         }
         nameLayout = layout
-        val rtl = layout.getParagraphDirection(0) < 0
-        val brandLeft = bounds.left + if (rtl) w * 0.9f - brandWidth else w * 0.1f
+        val brandLeft = bounds.left + w * 0.1f
         mark.setBounds(brandLeft.roundToInt(), brandTop.roundToInt(),
             (brandLeft + brandWidth).roundToInt(), (brandTop + brandHeight).roundToInt())
     }
@@ -96,4 +92,19 @@ internal class PolarisGamePoster(context: Context, title: String) : NovaTitleCar
 
     @Deprecated("Deprecated in Java")
     override fun getOpacity(): Int = if (field.alpha == 255) PixelFormat.OPAQUE else PixelFormat.TRANSLUCENT
+
+    private companion object {
+        private var template: TextPaint? = null
+
+        // TextView sets native letter spacing on its paint on every supported API.
+        // Only the paint is retained; each drawable fits its own mutable copy.
+        fun coverPaint(context: Context): TextPaint = template ?: TextPaint(TextView(context).apply {
+            typeface = ResourcesCompat.getFont(context, R.font.polaris_cover_bold)
+            letterSpacing = -0.025f
+        }.paint).apply {
+            color = 0xffc8d6e5.toInt()
+            isAntiAlias = true
+            template = this
+        }
+    }
 }
