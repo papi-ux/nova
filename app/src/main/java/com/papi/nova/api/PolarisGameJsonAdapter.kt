@@ -51,6 +51,7 @@ object PolarisGameJsonAdapter {
             category = json.optString(PolarisV1.Game.CATEGORY, ""),
             installed = json.optBoolean(PolarisV1.Game.INSTALLED, true),
             coverUrl = json.optString(PolarisV1.Game.COVER_URL, ""),
+            posterAvailable = json.opt(PolarisV1.Game.POSTER_AVAILABLE) as? Boolean,
             genres = fetchStringArray(json.optJSONArray(PolarisV1.Game.GENRES)),
             lastLaunched = json.optLong(PolarisV1.Game.LAST_LAUNCHED, 0),
             beatTime = json.optJSONObject(PolarisV1.Game.BEAT_TIME)?.let { beat ->

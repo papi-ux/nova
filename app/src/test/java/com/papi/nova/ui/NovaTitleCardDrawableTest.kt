@@ -33,7 +33,7 @@ class NovaTitleCardDrawableTest {
 
     private fun drawn(title: String, width: Int = 200, height: Int = 300): List<String> {
         val canvas = Canvas(Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888))
-        NovaTitleCardDrawable(context, title).apply { setBounds(0, 0, width, height) }.draw(canvas)
+        PolarisGamePoster(context, title).apply { setBounds(0, 0, width, height) }.draw(canvas)
         val shadow = shadowOf(canvas)
         return (0 until shadow.textHistoryCount).map { shadow.getDrawnTextEvent(it).text.toString() }
     }
@@ -49,7 +49,16 @@ class NovaTitleCardDrawableTest {
             .forEach { drawn(it) }
         drawn("Quake", width = 1, height = 1)
         // A view that has not been laid out yet draws with empty bounds.
-        NovaTitleCardDrawable(context, "Quake").draw(Canvas(Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)))
+        PolarisGamePoster(context, "Quake").draw(Canvas(Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)))
+    }
+
+    @Test fun utilityClassificationUsesHostIdentityAndRetainsOrdinaryNamesakes() {
+        val game = PolarisGame(id = "11111111-2222-4333-8444-555555555555", name = "Steam Big Picture")
+        assertTrue(PolarisApiClient.usesGameTitleCard(game))
+        assertFalse(PolarisApiClient.usesGameTitleCard(game.copy(steamBigPicture = true)))
+        assertFalse(PolarisApiClient.usesGameTitleCard(game.copy(id = "EAAC6159-089A-46A9-9E24-6436885F6610")))
+        assertFalse(PolarisApiClient.usesGameTitleCard(game.copy(category = "utility")))
+        assertFalse(PolarisApiClient.usesGameTitleCard(game.copy(source = "desktop")))
     }
 
     @Test fun isThePosterNovaSetsForATitleTheHostHasNoArtworkFor() {
@@ -58,7 +67,7 @@ class NovaTitleCardDrawableTest {
         val bare = PolarisGame(id = "space.alex.id.2", name = "GL Gears", source = "lutris",
             space = PolarisGame.SpaceContext("alex", "Alex", "id.2"))
         client.loadArtworkInto(view, bare, PolarisGame.ARTWORK_KIND_POSTER)
-        assertEquals("GL Gears", (view.drawable as NovaTitleCardDrawable).title)
+        assertEquals("GL Gears", (view.drawable as NovaUtilityTitleCard).title)
         assertEquals("title-card:space.alex.id.2:GL Gears", view.getTag(R.id.nova_artwork_request_key))
         // Only a poster becomes a title card. A title that has a cover is loaded as it always was,
         // which PolarisApiClientParsingTest pins through hostHasNoArtworkFor; asking the loader

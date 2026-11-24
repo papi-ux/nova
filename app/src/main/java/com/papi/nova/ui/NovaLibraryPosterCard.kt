@@ -224,6 +224,8 @@ private fun NovaLibraryPosterArtwork(
         artworkRevisionKey to posterLoaderIdentity
     }
 
+    var solidTitle by remember(posterPresentationKey) { mutableStateOf(false) }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -231,7 +233,7 @@ private fun NovaLibraryPosterArtwork(
             // Focus lifts the poster and rings it; it no longer grows, so a focused poster
             // never overlaps its neighbours or reaches past the grid's edges.
             .graphicsLayer {
-                this.alpha = alpha
+                this.alpha = if (solidTitle) 1f else alpha
                 translationY = -lift.toPx()
                 this.shape = RoundedCornerShape(NovaPosterCornerRadius)
                 clip = true
@@ -243,7 +245,8 @@ private fun NovaLibraryPosterArtwork(
 
             AndroidView(
                 factory = { context ->
-                    ImageView(context).apply {
+                    LibraryPosterImageView(context).apply {
+                        onArtworkChanged = { solidTitle = it is PolarisGamePoster }
                         scaleType = ImageView.ScaleType.CENTER_CROP
                         setBackgroundColor(Color.TRANSPARENT)
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -340,3 +343,13 @@ private fun novaLibraryPosterMetadata(game: PolarisGame): String =
         .filter(String::isNotBlank)
         .distinct()
         .joinToString(" · ")
+
+
+private class LibraryPosterImageView(context: android.content.Context) : ImageView(context) {
+    var onArtworkChanged: ((android.graphics.drawable.Drawable?) -> Unit)? = null
+
+    override fun setImageDrawable(drawable: android.graphics.drawable.Drawable?) {
+        super.setImageDrawable(drawable)
+        onArtworkChanged?.invoke(drawable)
+    }
+}

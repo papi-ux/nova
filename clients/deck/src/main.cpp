@@ -840,6 +840,7 @@ QVariantList toLibraryGameModel(const std::vector<nova::deck::backend::DeckPubli
         duration.insert("matchedName", toQString(game.gameTime.matchedName));
         item.insert("gameTime", duration);
         item.insert("spaceId", toQString(game.spaceId));
+        item.insert("steamBigPicture", game.steamBigPicture);
         item.insert("spaceName", toQString(game.spaceName));
         item.insert("artworkKey", toQString(game.artworkKey));
         item.insert("logoTransform", QVariantMap{{"scale",game.logoScale},{"x",game.logoX},{"y",game.logoY}});

@@ -24,6 +24,7 @@
     </item>
 
     <item
+        android:id="@+id/nova_title_card_mark"
         android:gravity="center"
         android:drawable="@drawable/ic_nova_star_foreground" />
 </layer-list>

@@ -14,9 +14,21 @@
     "Drift found when this manifest was introduced, on 2026-08-06, is recorded under",
     "known_drift so it is tracked rather than rediscovered.",
     "",
-    "Schema format 2 is additive: ordered fields and legacy nova_reader entries remain. Only generated:true objects use generated names in S1a; wire object versions are unchanged."
+    "Schema format 2 is additive: ordered fields and legacy nova_reader entries remain. Only generated:true objects use generated names in S1a; wire object versions are unchanged.",
+    "js_outputs declares generated browser modules by name; an object defaults to default and may select js_output. Output paths stay under web/generated. Restricted outputs list their only allowed direct importers; other feature code uses those audited readers. Splitting outputs keeps lazy feature keys out of the initial shared module."
   ],
   "version": 2,
+  "js_outputs": {
+    "default": {
+      "file": "src_assets/common/assets/web/generated/polarisV1Contract.js"
+    },
+    "epic_setup": {
+      "file": "src_assets/common/assets/web/generated/polarisV1EpicSetupContract.js",
+      "importers": [
+        "src_assets/common/assets/web/epic-setup-contract.js"
+      ]
+    }
+  },
   "objects": {
     "video_queue": {
       "$comment": [
@@ -648,6 +660,7 @@
             "platform",
             "platform_label",
             "play_time",
+            "poster_available",
             "runtime",
             "runtime_label",
             "source",
@@ -683,6 +696,7 @@
             "platform",
             "platform_label",
             "play_time",
+            "poster_available",
             "runtime",
             "runtime_label",
             "source",
@@ -714,11 +728,13 @@
               "name",
               "platform",
               "platform_label",
+              "poster_available",
               "runtime",
               "runtime_label",
               "source",
               "space",
               "steam_appid",
+              "steam_big_picture",
               "steam_launch",
               "steam_lifecycle"
             ]
@@ -990,6 +1006,7 @@
             "platform",
             "platform_label",
             "play_time",
+            "poster_available",
             "runtime",
             "runtime_label",
             "source",
@@ -1025,6 +1042,7 @@
             "platform",
             "platform_label",
             "play_time",
+            "poster_available",
             "runtime",
             "runtime_label",
             "source",
@@ -1056,11 +1074,13 @@
               "name",
               "platform",
               "platform_label",
+              "poster_available",
               "runtime",
               "runtime_label",
               "source",
               "space",
               "steam_appid",
+              "steam_big_picture",
               "steam_launch",
               "steam_lifecycle"
             ]
@@ -1079,11 +1099,15 @@
       }
     },
     "game": {
-      "$comment": "Emitted per app by the game library endpoint.",
+      "$comment": [
+        "Emitted per app by the game library endpoint.",
+        "When present, poster_available reports whether the current artwork manifest contains a usable poster. An omitted value leaves availability unknown. The legacy cover URL may serve the generic box image."
+      ],
       "fields": [
         "app_id",
         "artwork",
         "beat_time",
+        "catalog_metadata",
         "category",
         "cover_url",
         "display_planner",
@@ -1099,6 +1123,7 @@
         "platform",
         "platform_label",
         "play_time",
+        "poster_available",
         "runtime",
         "runtime_label",
         "source",
@@ -1109,10 +1134,12 @@
       ],
       "optional": [
         "beat_time",
+        "catalog_metadata",
         "emulator",
         "platform",
         "platform_label",
         "play_time",
+        "poster_available",
         "runtime",
         "runtime_label",
         "steam_big_picture"
@@ -1131,7 +1158,7 @@
       },
       "required_by_nova": {
         "$comment": "Fields Nova reads. Anything else Polaris serves here is informational.",
-        "note": "Nova reads every field this object serves."
+        "note": "The game readers accept absent play time. The emulator preset and descriptive catalog_metadata are informational."
       },
       "polaris_emitter": [
         {
@@ -1142,6 +1169,7 @@
             "app_id",
             "artwork",
             "beat_time",
+            "catalog_metadata",
             "category",
             "cover_url",
             "display_planner",
@@ -1154,6 +1182,7 @@
             "mangohud",
             "name",
             "play_time",
+            "poster_available",
             "source",
             "steam_appid",
             "steam_big_picture",
@@ -1200,6 +1229,7 @@
         "app_id": "string",
         "artwork": "object",
         "beat_time": "object",
+        "catalog_metadata": "object",
         "category": "string",
         "cover_url": "string",
         "display_planner": "object",
@@ -1215,6 +1245,7 @@
         "platform": "string",
         "platform_label": "string",
         "play_time": "object",
+        "poster_available": "boolean",
         "runtime": "string",
         "runtime_label": "string",
         "source": "string",
@@ -1249,6 +1280,7 @@
             "platform",
             "platform_label",
             "play_time",
+            "poster_available",
             "runtime",
             "runtime_label",
             "source",
@@ -1284,6 +1316,7 @@
             "platform",
             "platform_label",
             "play_time",
+            "poster_available",
             "runtime",
             "runtime_label",
             "source",
@@ -1315,11 +1348,13 @@
               "name",
               "platform",
               "platform_label",
+              "poster_available",
               "runtime",
               "runtime_label",
               "source",
               "space",
               "steam_appid",
+              "steam_big_picture",
               "steam_launch",
               "steam_lifecycle"
             ]
@@ -1335,7 +1370,10 @@
             ]
           }
         ]
-      }
+      },
+      "informational_ok": [
+        "catalog_metadata"
+      ]
     },
     "launch_mode": {
       "$comment": "Nested under game, built by build_launch_mode_contract. Aligned in both directions. An earlier revision recorded drift here because the field list was extracted from the thin launch_mode_contract_for_app wrapper, and the range ran on into steam_launch_contract_for_app and reported that object's fields instead. Space entries omit launch_as, launch_as_available and launch_as_unavailable_reason.",
@@ -2210,21 +2248,35 @@
             "selected_encoder"
           ]
         },
-        "polaris_web": {
-          "file": "src_assets/common/assets/web/views/TroubleshootingView.vue",
-          "style": "javascript",
-          "scope_start": "const doctorAdvancedItems = computed(() => {",
-          "scope_end": "const networkPathReport = computed(",
-          "receiver": "encoderSelection",
-          "reads": [
-            "gpu_driver",
-            "policy",
-            "preferred_encoder",
-            "fallback_encoder",
-            "fallback_used",
-            "reason"
-          ]
-        }
+        "polaris_web": [
+          {
+            "file": "src_assets/common/assets/web/views/TroubleshootingView.vue",
+            "style": "javascript",
+            "scope_start": "const doctorAdvancedItems = computed(() => {",
+            "scope_end": "const networkPathReport = computed(",
+            "receiver": "encoderSelection",
+            "reads": [
+              "gpu_driver",
+              "policy",
+              "preferred_encoder",
+              "fallback_encoder",
+              "fallback_used",
+              "reason"
+            ]
+          },
+          {
+            "file": "src_assets/common/assets/web/encoder-fallback-notice.js",
+            "function": "nvencCpuFallbackNotice",
+            "receiver": "selection",
+            "style": "javascript",
+            "reads": [
+              "fallback_used",
+              "preferred_encoder",
+              "selected_encoder",
+              "reason"
+            ]
+          }
+        ]
       }
     },
     "linux_gpu_profile": {
@@ -3906,6 +3958,839 @@
         }
       }
     },
+    "doctor_ai_explanation_request": {
+      "$comment": [
+        "Served at doctor.ai_explanation_request on GET /polaris/v1/session/status (#613). A pure",
+        "descriptor of whether the current Doctor reading can be explained on one explicit paired POST",
+        "/polaris/v1/doctor/explanation; it allocates, captures and starts nothing. enabled is host",
+        "opt-in with a fully configured provider, permitted is _allow_view plus sole active ownership of",
+        "exactly this app session, and available is everything else the POST checks again on its own.",
+        "finding_fingerprint and controller_revision are comparison metadata for that POST, never",
+        "authority, and stay empty and 0 without a permitted scope. features.doctor_ai_explanation_v1",
+        "says only that the protocol exists."
+      ],
+      "fields": [
+        "available",
+        "blocked_reason",
+        "controller_revision",
+        "enabled",
+        "finding_fingerprint",
+        "permitted",
+        "schema",
+        "source_result_id"
+      ],
+      "polaris_emitter": {
+        "file": "src/doctor_ai_explanation.cpp",
+        "function": "request_descriptor_json",
+        "variable": "out",
+        "style": "subscript"
+      },
+      "generated": true,
+      "types": {
+        "available": "boolean",
+        "blocked_reason": "string",
+        "controller_revision": "integer",
+        "enabled": "boolean",
+        "finding_fingerprint": "string",
+        "permitted": "boolean",
+        "schema": "integer",
+        "source_result_id": "string"
+      },
+      "required_present": [
+        "available",
+        "blocked_reason",
+        "controller_revision",
+        "enabled",
+        "finding_fingerprint",
+        "permitted",
+        "schema",
+        "source_result_id"
+      ]
+    },
+    "doctor_ai_explanation_response": {
+      "$comment": [
+        "Every response of POST /polaris/v1/doctor/explanation (#613), success and fallback alike: at",
+        "most 8 KiB and Cache-Control no-store. status is true only with code explained and a non-null",
+        "explanation; otherwise fallback is true, explanation null and expires_in_ms 0, and the client",
+        "keeps its deterministic Doctor. changed is always false and authority explanation_only, because",
+        "nothing on the host moves. The request tuple is echoed only for an authorized, well-formed",
+        "request, and snapshot_id is allocated only once a POST was admitted."
+      ],
+      "fields": [
+        "app_session_id",
+        "authority",
+        "changed",
+        "code",
+        "controller_revision",
+        "expires_in_ms",
+        "explanation",
+        "fallback",
+        "finding_fingerprint",
+        "may_define_settings",
+        "request_id",
+        "retry_after_ms",
+        "schema",
+        "session_generation",
+        "snapshot_age_ms",
+        "snapshot_id",
+        "source",
+        "source_result_id",
+        "status"
+      ],
+      "polaris_emitter": {
+        "file": "src/doctor_ai_explanation.cpp",
+        "function": "explanation_response_json",
+        "variable": "out",
+        "style": "subscript"
+      },
+      "generated": true,
+      "types": {
+        "app_session_id": "string",
+        "authority": "string",
+        "changed": "boolean",
+        "code": "string",
+        "controller_revision": "integer",
+        "expires_in_ms": "integer",
+        "explanation": "object",
+        "fallback": "boolean",
+        "finding_fingerprint": "string",
+        "may_define_settings": "boolean",
+        "request_id": "string",
+        "retry_after_ms": "integer",
+        "schema": "integer",
+        "session_generation": "integer",
+        "snapshot_age_ms": "integer",
+        "snapshot_id": "string",
+        "source": "object",
+        "source_result_id": "string",
+        "status": "boolean"
+      },
+      "nullable": [
+        "explanation",
+        "retry_after_ms",
+        "snapshot_age_ms"
+      ],
+      "required_present": [
+        "app_session_id",
+        "authority",
+        "changed",
+        "code",
+        "controller_revision",
+        "expires_in_ms",
+        "explanation",
+        "fallback",
+        "finding_fingerprint",
+        "may_define_settings",
+        "request_id",
+        "retry_after_ms",
+        "schema",
+        "session_generation",
+        "snapshot_age_ms",
+        "snapshot_id",
+        "source",
+        "source_result_id",
+        "status"
+      ]
+    },
+    "doctor_ai_explanation": {
+      "$comment": [
+        "The explanation of a successful doctor_ai_explanation_response (#613): the host-configured",
+        "provider's six fields after strict validation, per-field code point and UTF-8 caps, plain-text",
+        "checks and redaction. Informational prose only, never a setting, target value, action or the",
+        "Doctor's confidence grade."
+      ],
+      "fields": [
+        "advanced_detail",
+        "confidence",
+        "destructive_action_allowed",
+        "evidence",
+        "likely_cause",
+        "try_first"
+      ],
+      "polaris_emitter": {
+        "file": "src/doctor_ai_explanation.cpp",
+        "function": "bounded_explanation_json",
+        "variable": "clean",
+        "style": "subscript"
+      },
+      "generated": true,
+      "types": {
+        "advanced_detail": "string",
+        "confidence": "string",
+        "destructive_action_allowed": "boolean",
+        "evidence": "array",
+        "likely_cause": "string",
+        "try_first": "array"
+      },
+      "required_present": [
+        "advanced_detail",
+        "confidence",
+        "destructive_action_allowed",
+        "evidence",
+        "likely_cause",
+        "try_first"
+      ]
+    },
+    "native_reception": {
+      "$comment": [
+        "Optional native_reception on paired own-current controller session status only, after matching RTSP version/session-ID/encrypted control13+v2. Both existing video encryption modes supported without changing encryption policy. Absence means unavailable/unnegotiated, never clean media.",
+        "Version1 observes queue-accepted original native packets separately from frame_submission and Java/media counters. All reasons/loop/packet kinds are fixed enumerations; no controller consumes this object.",
+        "host_report_age_ms is host-local. Reports and every sampled sender boundary expire after2s; no rejected report refreshes state. Zero, incomplete, gaps, sparse samples and clock failure remain explicit. Raw host timestamps and identities are not serialized.",
+        "media_authenticated comes only from actual host session video flags; control_authenticated becomes true only after verified encrypted control dispatch. Unencrypted video has on-path integrity limitations; accepted-original facts never authorize capacity/clean/recovery or a writer.",
+        "retention_limited is a fresh unavailable observation when lost unsampled sender retention prevents proving an aggregate bound; derived fields are cleared. Complete-class or matched-sample contradictions still reject without state/freshness mutation. Per-class evicted-frame high-water metadata is fixed-size and generation-local."
+      ],
+      "fields": [
+        "version",
+        "negotiated",
+        "available",
+        "reason",
+        "host_report_age_ms",
+        "missing_reports",
+        "receive_loop",
+        "frame_reason",
+        "report",
+        "setting",
+        "samples",
+        "media_authenticated",
+        "control_authenticated",
+        "coverage"
+      ],
+      "informational_ok": [
+        "version",
+        "negotiated",
+        "available",
+        "reason",
+        "host_report_age_ms",
+        "missing_reports",
+        "receive_loop",
+        "frame_reason",
+        "report",
+        "setting",
+        "samples",
+        "media_authenticated",
+        "control_authenticated",
+        "coverage"
+      ],
+      "polaris_emitter": [
+        {
+          "file": "src/stream_native_reception_json.h",
+          "function": "readback_json",
+          "declaration": "nlohmann::json output {",
+          "style": "initializer_list",
+          "fields": [
+            "version",
+            "negotiated",
+            "available",
+            "reason",
+            "media_authenticated",
+            "control_authenticated",
+            "coverage"
+          ]
+        },
+        {
+          "file": "src/stream_native_reception_json.h",
+          "function": "readback_json",
+          "style": "bracket_assignment",
+          "variable": "output",
+          "fields": [
+            "host_report_age_ms",
+            "missing_reports",
+            "receive_loop",
+            "frame_reason",
+            "report",
+            "setting",
+            "samples"
+          ]
+        }
+      ],
+      "generated": true,
+      "required_present": [
+        "version",
+        "negotiated",
+        "available",
+        "reason",
+        "media_authenticated",
+        "control_authenticated",
+        "coverage"
+      ],
+      "types": {
+        "version": "integer",
+        "negotiated": "boolean",
+        "available": "boolean",
+        "reason": "string",
+        "host_report_age_ms": "integer",
+        "missing_reports": "integer",
+        "receive_loop": "string",
+        "frame_reason": "string",
+        "report": "object",
+        "setting": "object",
+        "samples": "array",
+        "media_authenticated": "boolean",
+        "control_authenticated": "boolean",
+        "coverage": "string"
+      },
+      "optional": [
+        "host_report_age_ms",
+        "missing_reports",
+        "receive_loop",
+        "frame_reason",
+        "report",
+        "setting",
+        "samples"
+      ]
+    },
+    "native_reception_report": {
+      "$comment": [
+        "Untrusted connection-local native acceptance facts. Counters cover observer commits; they are not a packet-loss denominator, kernel ingress or capacity. interval_us and age units are microseconds; UINT32_MAX age means unavailable/saturated.",
+        "flags1 HAS_ACCEPTED,2 INCOMPLETE,4 CLOCK_UNAVAILABLE,8 TIMING_SAMPLE_LIMIT. Complete intervals <=2s. Longer incomplete reports have no samples or derived metrics; zero-time clock sentinel disables observation until a new native connection."
+      ],
+      "fields": [
+        "sequence",
+        "flags",
+        "interval_us",
+        "receive_loop_tick",
+        "accepted_data_packets",
+        "accepted_parity_packets",
+        "accepted_data_udp_bytes",
+        "accepted_parity_udp_bytes",
+        "last_accepted_age_us",
+        "first_frame",
+        "last_frame"
+      ],
+      "informational_ok": [
+        "sequence",
+        "flags",
+        "interval_us",
+        "receive_loop_tick",
+        "accepted_data_packets",
+        "accepted_parity_packets",
+        "accepted_data_udp_bytes",
+        "accepted_parity_udp_bytes",
+        "last_accepted_age_us",
+        "first_frame",
+        "last_frame"
+      ],
+      "polaris_emitter": {
+        "file": "src/stream_native_reception_json.h",
+        "function": "report_json",
+        "declaration": "nlohmann::json output {",
+        "style": "initializer_list"
+      },
+      "generated": true,
+      "required_present": [
+        "sequence",
+        "flags",
+        "interval_us",
+        "receive_loop_tick",
+        "accepted_data_packets",
+        "accepted_parity_packets",
+        "accepted_data_udp_bytes",
+        "accepted_parity_udp_bytes",
+        "last_accepted_age_us",
+        "first_frame",
+        "last_frame"
+      ],
+      "types": {
+        "sequence": "integer",
+        "flags": "integer",
+        "interval_us": "integer",
+        "receive_loop_tick": "integer",
+        "accepted_data_packets": "integer",
+        "accepted_parity_packets": "integer",
+        "accepted_data_udp_bytes": "integer",
+        "accepted_parity_udp_bytes": "integer",
+        "last_accepted_age_us": "integer",
+        "first_frame": "integer",
+        "last_frame": "integer"
+      }
+    },
+    "native_reception_sample": {
+      "$comment": [
+        "At most16 native originals, never FEC reconstructions. Sample age is report-end minus userspace socket-read timestamp, can predate acceptance interval, bounded2s. Exact frame32+RTP16 matches use a fixed16384x32-byte host ledger.",
+        "Derived packet_kind(data/parity),UDP payload bytes and host API duration require every packet and the entire accepted frame range to join one exact immutable tuple. Missing/stale/ambiguous/fallback/mixed data carries no derived values.",
+        "Optional dispersion bounds use only time differences: receive_delta-(endB-beginA) through receive_delta-(beginB-endA). They include batch/kernel/receiver scheduling and clock skew, not absolute one-way delay, media RTT or pure network queue. Reordered pairs carry no dispersion."
+      ],
+      "fields": [
+        "frame_index",
+        "rtp_sequence",
+        "socket_read_age_us",
+        "packet_kind",
+        "udp_bytes",
+        "handoff_duration_ns",
+        "dispersion_lower_ns",
+        "dispersion_upper_ns"
+      ],
+      "informational_ok": [
+        "frame_index",
+        "rtp_sequence",
+        "socket_read_age_us",
+        "packet_kind",
+        "udp_bytes",
+        "handoff_duration_ns",
+        "dispersion_lower_ns",
+        "dispersion_upper_ns"
+      ],
+      "polaris_emitter": [
+        {
+          "file": "src/stream_native_reception_json.h",
+          "function": "sample_json",
+          "declaration": "nlohmann::json output {",
+          "style": "initializer_list",
+          "fields": [
+            "frame_index",
+            "rtp_sequence",
+            "socket_read_age_us"
+          ]
+        },
+        {
+          "file": "src/stream_native_reception_json.h",
+          "function": "sample_json",
+          "style": "bracket_assignment",
+          "variable": "output",
+          "fields": [
+            "packet_kind",
+            "udp_bytes",
+            "handoff_duration_ns",
+            "dispersion_lower_ns",
+            "dispersion_upper_ns"
+          ]
+        }
+      ],
+      "generated": true,
+      "required_present": [
+        "frame_index",
+        "rtp_sequence",
+        "socket_read_age_us"
+      ],
+      "types": {
+        "frame_index": "integer",
+        "rtp_sequence": "integer",
+        "socket_read_age_us": "integer",
+        "packet_kind": "string",
+        "udp_bytes": "integer",
+        "handoff_duration_ns": "integer",
+        "dispersion_lower_ns": "integer",
+        "dispersion_upper_ns": "integer"
+      },
+      "optional": [
+        "packet_kind",
+        "udp_bytes",
+        "handoff_duration_ns",
+        "dispersion_lower_ns",
+        "dispersion_upper_ns"
+      ]
+    },
+    "native_reception_setting": {
+      "$comment": [
+        "Exact immutable sender encoder tuple, diagnostic only. Every retained frame in inclusive first..last must be successful/fresh and tuple-equal; same kbps with different application sequence or origin is mixed. No control value or permission follows."
+      ],
+      "fields": [
+        "encoder_lifetime",
+        "stream_generation",
+        "application_sequence",
+        "origin_revision",
+        "configured_encoder_kbps",
+        "receipt_origin"
+      ],
+      "informational_ok": [
+        "encoder_lifetime",
+        "stream_generation",
+        "application_sequence",
+        "origin_revision",
+        "configured_encoder_kbps",
+        "receipt_origin"
+      ],
+      "polaris_emitter": {
+        "file": "src/stream_native_reception_json.h",
+        "function": "setting_json",
+        "declaration": "nlohmann::json output {",
+        "style": "initializer_list"
+      },
+      "generated": true,
+      "required_present": [
+        "encoder_lifetime",
+        "stream_generation",
+        "application_sequence",
+        "origin_revision",
+        "configured_encoder_kbps",
+        "receipt_origin"
+      ],
+      "types": {
+        "encoder_lifetime": "integer",
+        "stream_generation": "integer",
+        "application_sequence": "integer",
+        "origin_revision": "integer",
+        "configured_encoder_kbps": "integer",
+        "receipt_origin": "string"
+      }
+    },
+    "epic_setup_status": {
+      "$comment": [
+        "Owner-console passive Epic setup v1; no launch/adoption authority or identifying native details.",
+        "Source-wide launcher_closed is not selected-title ready. Prerequisites remain typed unknown until a complete trusted passive support binding exists; omission never implies support. Sampled preflight is checked again at launch. Receipt is historical same-launcher scan bookends, not continuous presence."
+      ],
+      "fields": [
+        "version",
+        "supported",
+        "epoch",
+        "revision",
+        "sample_age_ms",
+        "desktop",
+        "proof",
+        "receipt",
+        "receipt_revision",
+        "last_scan",
+        "metadata_available",
+        "runtime",
+        "prerequisites",
+        "state",
+        "reason",
+        "selected"
+      ],
+      "types": {
+        "version": "integer",
+        "supported": "boolean",
+        "epoch": "string",
+        "revision": "string",
+        "sample_age_ms": "integer",
+        "desktop": "string",
+        "proof": "string",
+        "receipt": "string",
+        "receipt_revision": "string",
+        "last_scan": "string",
+        "metadata_available": "boolean",
+        "runtime": "string",
+        "prerequisites": "string",
+        "state": "string",
+        "reason": "string",
+        "selected": "object"
+      },
+      "required_present": [
+        "version",
+        "supported",
+        "epoch",
+        "revision",
+        "sample_age_ms",
+        "desktop",
+        "proof",
+        "receipt",
+        "receipt_revision",
+        "last_scan",
+        "metadata_available",
+        "runtime",
+        "prerequisites",
+        "state",
+        "reason",
+        "selected"
+      ],
+      "generated": true,
+      "polaris_emitter": {
+        "file": "src/confighttp.cpp",
+        "function": "epic_setup_json",
+        "style": "initializer_list",
+        "declaration": "return {"
+      },
+      "consumers": {
+        "polaris_web": {
+          "file": "src_assets/common/assets/web/epic-setup-contract.js",
+          "function": "readEpicSetup",
+          "receiver": "wire",
+          "style": "javascript",
+          "reads": [
+            "version",
+            "supported",
+            "epoch",
+            "revision",
+            "sample_age_ms",
+            "desktop",
+            "proof",
+            "receipt",
+            "receipt_revision",
+            "last_scan",
+            "metadata_available",
+            "runtime",
+            "prerequisites",
+            "state",
+            "reason",
+            "selected"
+          ]
+        }
+      },
+      "nullable": [
+        "selected"
+      ],
+      "bounds": {
+        "version": 1,
+        "epoch": "opaque process epoch, at most 64 ASCII characters; empty when no idle sample is available",
+        "revision": "uint64 decimal string",
+        "receipt_revision": "uint64 decimal string",
+        "sample_age_ms": "nonnegative elapsed time from request start; no session or launcher duration",
+        "selected": "null or epic_setup_title"
+      },
+      "enums": {
+        "desktop": [
+          "not_checked",
+          "open",
+          "closed",
+          "unknown"
+        ],
+        "proof": [
+          "required",
+          "valid",
+          "changed",
+          "unavailable"
+        ],
+        "receipt": [
+          "required",
+          "complete",
+          "previous",
+          "unknown"
+        ],
+        "runtime": [
+          "not_checked",
+          "not_selected",
+          "absent",
+          "busy",
+          "unknown"
+        ],
+        "prerequisites": [
+          "available",
+          "unavailable",
+          "unknown"
+        ],
+        "state": [
+          "busy",
+          "needs_action",
+          "launcher_closed",
+          "ready",
+          "unknown"
+        ],
+        "last_scan": [
+          "required",
+          "checking",
+          "complete",
+          "metadata_unavailable",
+          "launcher_unobserved",
+          "launcher_changed",
+          "superseded",
+          "session_busy",
+          "unsupported"
+        ],
+        "reason": [
+          "check_unresolved",
+          "session_busy",
+          "check_in_progress",
+          "choose_game",
+          "ready",
+          "epic_open_on_desktop",
+          "launcher_present_unplaced",
+          "epic_launcher_proof_required",
+          "private_mode_unavailable",
+          "epic_game_already_running",
+          "setup_generation_changed",
+          "epic_installation_unavailable",
+          "epic_installation_changed",
+          "windows_setup_unknown",
+          "launcher_changed",
+          "unsupported"
+        ]
+      },
+      "js_output": "epic_setup"
+    },
+    "epic_setup_title": {
+      "$comment": [
+        "Owner-console passive Epic setup v1; no launch/adoption authority or identifying native details."
+      ],
+      "fields": [
+        "namespace_id",
+        "item_id",
+        "artifact_id"
+      ],
+      "types": {
+        "namespace_id": "string",
+        "item_id": "string",
+        "artifact_id": "string"
+      },
+      "required_present": [
+        "namespace_id",
+        "item_id",
+        "artifact_id"
+      ],
+      "generated": true,
+      "polaris_emitter": {
+        "file": "src/confighttp.cpp",
+        "function": "epic_setup_identity_json",
+        "style": "initializer_list",
+        "declaration": "return {"
+      },
+      "consumers": {
+        "polaris_web": {
+          "file": "src_assets/common/assets/web/epic-setup-contract.js",
+          "function": "readEpicTitle",
+          "receiver": "wire",
+          "style": "javascript",
+          "reads": [
+            "namespace_id",
+            "item_id",
+            "artifact_id"
+          ]
+        }
+      },
+      "js_output": "epic_setup"
+    },
+    "epic_setup_scan": {
+      "$comment": [
+        "Owner-console passive Epic setup v1; no launch/adoption authority or identifying native details."
+      ],
+      "fields": [
+        "version",
+        "metadata_available",
+        "capture",
+        "scan",
+        "receipt_revision"
+      ],
+      "types": {
+        "version": "integer",
+        "metadata_available": "boolean",
+        "capture": "string",
+        "scan": "string",
+        "receipt_revision": "string"
+      },
+      "required_present": [
+        "version",
+        "metadata_available",
+        "capture",
+        "scan",
+        "receipt_revision"
+      ],
+      "generated": true,
+      "polaris_emitter": {
+        "file": "src/confighttp.cpp",
+        "function": "epic_setup_scan_json",
+        "style": "initializer_list",
+        "declaration": "return {"
+      },
+      "consumers": {
+        "polaris_web": {
+          "file": "src_assets/common/assets/web/epic-setup-contract.js",
+          "function": "readEpicScan",
+          "receiver": "wire",
+          "style": "javascript",
+          "reads": [
+            "version",
+            "metadata_available",
+            "capture",
+            "scan",
+            "receipt_revision"
+          ]
+        }
+      },
+      "enums": {
+        "version": [
+          1
+        ],
+        "capture": [
+          "captured",
+          "unchanged",
+          "unavailable",
+          "superseded",
+          "unsupported"
+        ],
+        "scan": [
+          "required",
+          "checking",
+          "complete",
+          "metadata_unavailable",
+          "launcher_unobserved",
+          "launcher_changed",
+          "superseded",
+          "session_busy",
+          "unsupported"
+        ]
+      },
+      "js_output": "epic_setup"
+    },
+    "epic_setup_scan_envelope": {
+      "$comment": [
+        "Additive fragment of the existing games scan envelope; legacy game lists, warnings and status retain their existing semantics."
+      ],
+      "fields": [
+        "epic_setup"
+      ],
+      "types": {
+        "epic_setup": "object"
+      },
+      "required_present": [
+        "epic_setup"
+      ],
+      "generated": true,
+      "polaris_emitter": {
+        "file": "src/confighttp.cpp",
+        "function": "append_epic_setup_scan",
+        "style": "subscript",
+        "variable": "output"
+      },
+      "consumers": {
+        "polaris_web": {
+          "file": "src_assets/common/assets/web/epic-setup-contract.js",
+          "function": "readEpicScanEnvelope",
+          "receiver": "wire",
+          "style": "javascript",
+          "reads": [
+            "epic_setup"
+          ]
+        }
+      },
+      "js_output": "epic_setup"
+    },
+    "epic_setup_error": {
+      "$comment": [
+        "Owner-console passive Epic setup v1; no launch/adoption authority or identifying native details."
+      ],
+      "fields": [
+        "status",
+        "error"
+      ],
+      "types": {
+        "status": "boolean",
+        "error": "string"
+      },
+      "required_present": [
+        "status",
+        "error"
+      ],
+      "generated": true,
+      "polaris_emitter": {
+        "file": "src/confighttp.cpp",
+        "function": "write_epic_setup_error",
+        "style": "initializer_list",
+        "declaration": "const nlohmann::json output {"
+      },
+      "consumers": {
+        "polaris_web": {
+          "file": "src_assets/common/assets/web/epic-setup-contract.js",
+          "function": "readEpicSetupError",
+          "receiver": "wire",
+          "style": "javascript",
+          "reads": [
+            "status",
+            "error"
+          ]
+        }
+      },
+      "enums": {
+        "status": [
+          false
+        ],
+        "error": [
+          "authentication_required",
+          "authentication_unavailable",
+          "invalid_selection",
+          "status_unavailable"
+        ]
+      },
+      "js_output": "epic_setup"
+    },
     "session_vrr": {
       "$comment": [
         "The optional vrr object of GET /polaris/v1/session/status: the variable-refresh record of the",
@@ -4206,6 +5091,7 @@
         "platform",
         "platform_label",
         "play_time",
+        "poster_available",
         "runtime",
         "runtime_label",
         "steam_big_picture",
@@ -4225,6 +5111,7 @@
         "platform",
         "platform_label",
         "play_time",
+        "poster_available",
         "runtime",
         "runtime_label",
         "space",
@@ -4289,7 +5176,8 @@
         "Space id, name and state are read explicitly with getString; can_open uses has/opt/getBoolean, and the top-level capacity is read with json.opt. The eight-entry stale-declaration cleanup removes these five from known unread fields.",
         "default_space_id, unavailable_reason, switch_blocked_reason and blocked_reason are read through optionalWord, which this scan does not resolve. Their remaining known entries describe a scanner limitation, not absent runtime consumers.",
         "library_available, space_name and total on space_library are informational; Nova checks status and space_id and reads the games. worker_profile on the legacy entry is never read: NovaSpaceUiState.singleSpace keys on the fixed id.",
-        "game.space is read by the shared adapter and served only on space_library_game, where it is declared; the ordinary library never carries it. serverinfo PolarisSpacesAvailable is XML written through the property tree, outside this manifest extraction."
+        "game.space is read by the shared adapter and served only on space_library_game, where it is declared; the ordinary library never carries it. serverinfo PolarisSpacesAvailable is XML written through the property tree, outside this manifest extraction.",
+        "The shared game readers accept a missing poster_available on both Space row types. Their existing cover and title-card rules describe Space artwork."
       ],
       "session_capture": [
         "Corrected. Nova reads gpu_native_succeeded and cross_gpu_dmabuf_risk from the",
@@ -4310,7 +5198,9 @@
         "does not map. All are omitted where nothing is recorded, which Nova renders as no",
         "badge. launcher_source and launcher_detail stay unserved: the first falls back to",
         "source in Nova and would only matter if Polaris distinguished imported-from vs",
-        "launched-via, the second has no host-side value."
+        "launched-via, the second has no host-side value.",
+        "Optional play_time reports seconds streamed from this Polaris host and the last stream timestamp. Unplayed games omit it. Local history is independent of launcher account data.",
+        "Optional catalog_metadata contains saved descriptive fields and eligible catalog suggestions. The declared Nova game readers do not consume this object."
       ],
       "optimization": [
         "The containment resolver serves resolved_profile directly from deterministic",

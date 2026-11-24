@@ -276,6 +276,7 @@ struct DeckPublicReadOnlyGameItem {
     std::int64_t lastLaunched = 0;
     DeckGameTime gameTime;
     std::string spaceId, spaceName;
+    bool steamBigPicture = false;
     std::string artworkKey;
     double logoScale = 1.0, logoX = 0.5, logoY = 0.5;
     DeckLaunchModePolicy launchPolicy;

@@ -893,6 +893,7 @@ FocusScope {
                         required property var modelData
                         required property int index
                         readonly property bool posterReady: poster.status === Image.Ready
+                        readonly property bool gameCover: LibraryQuery.usesGameTitleCard(modelData)
                         function outlineIsVisible() {
                             const topLeft = gameButton.mapToItem(libraryViewport, -3 * unit, -3 * unit)
                             const bottomRight = gameButton.mapToItem(libraryViewport, gameButton.width + 3 * unit, gameButton.height + 3 * unit)
@@ -908,7 +909,7 @@ FocusScope {
                             objectName: modelData.id
                             readonly property real restingY: (gameButton.activeFocus ? -2 : 8) * unit
                             readonly property real restingScale: activeFocus ? (stageMode ? 1.10 : preferences.layoutMode === "compact" ? 1.06 : 1.08) : 1
-                            readonly property real restingOpacity: activeFocus ? 1 : stageMode ? 0.76 : preferences.layoutMode === "compact" ? 0.82 : 0.84
+                            readonly property real restingOpacity: activeFocus || (tile.gameCover && !tile.posterReady) ? 1 : stageMode ? 0.76 : preferences.layoutMode === "compact" ? 0.82 : 0.84
                             x: 12 * unit
                             y: restingY
                             width: parent.width - 24 * unit
@@ -958,6 +959,7 @@ FocusScope {
                                     }
                                     Image {
                                         id: poster
+                                        objectName: "poster-art-" + modelData.id
                                         anchors.fill: parent
                                         source: modelData.poster || ""
                                         asynchronous: true
@@ -966,16 +968,38 @@ FocusScope {
                                         sourceSize.height: 600
                                         visible: true
                                     }
+                                    Loader {
+                                        anchors.fill: parent
+                                        active: tile.gameCover && !tile.posterReady
+                                        sourceComponent: PolarisGamePoster {
+                                            title: modelData.title
+                                            gameId: modelData.id
+                                        }
+                                    }
+                                    Image {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        anchors.top: parent.top
+                                        anchors.topMargin: 6 * unit
+                                        width: parent.width * 0.40
+                                        height: width
+                                        opacity: 0.24
+                                        visible: !tile.gameCover && !tile.posterReady
+                                        source: visible ? "../packaging/flatpak/com.papi_ux.Nova.svg" : ""
+                                        fillMode: Image.PreserveAspectFit
+                                    }
                                     CopyLabel {
-                                        anchors.centerIn: parent
-                                        width: parent.width - 24 * unit
-                                        visible: poster.status !== Image.Ready
-                                        text: modelData.title
+                                        objectName: tile.gameCover ? "" : "poster-title-" + modelData.id
+                                        anchors.fill: parent
+                                        anchors.margins: 10 * unit
+                                        visible: !tile.gameCover && !tile.posterReady
+                                        text: tile.gameCover ? "" : modelData.title
                                         font.pixelSize: (stageMode ? 20 : preferences.layoutMode === "compact" ? 16 : 23) * unit * NovaTheme.fontScale
                                         font.weight: Font.DemiBold
                                         horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
                                         wrapMode: Text.Wrap
-                                        maximumLineCount: 5
+                                        fontSizeMode: Text.Fit
+                                        minimumPixelSize: Math.max(10, 12 * unit)
                                     }
                                 }
                                 Rectangle {

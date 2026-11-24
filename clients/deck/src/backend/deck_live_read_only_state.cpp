@@ -174,6 +174,8 @@ PolarisGameFixture toLibraryGame(const polaris::DeckPolarisGame& game) {
     entry.category = game.category;
     entry.installed = game.installed;
     entry.coverUrl = game.coverUrl;
+    entry.posterAvailable = game.posterAvailable;
+    entry.steamBigPicture = game.steamBigPicture;
     entry.artwork = game.artwork;
     entry.launchPolicy = game.launchPolicy;
     entry.streamCapabilities = game.streamCapabilities;

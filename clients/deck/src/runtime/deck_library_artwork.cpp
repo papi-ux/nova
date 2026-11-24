@@ -2,6 +2,7 @@
 #include "runtime/deck_artwork_tint.h"
 
 #include <QBuffer>
+#include <QCryptographicHash>
 #include <QImageReader>
 #include <QMutexLocker>
 #include <QRegularExpression>
@@ -50,8 +51,10 @@ QVariantList DeckLibraryArtwork::publish(const backend::DeckLiveHostLibrarySnaps
             if (!game->artwork.poster.empty()) path = game->artwork.poster;
         }
         else if (game->id.starts_with("space.") || polaris::isSpaceGame(game->id)) { value = item; continue; }
-        else if (safeId.match(id).hasMatch()) path = game->artwork.poster.empty()
-            ? "/polaris/v1/games/" + game->id + "/cover" : game->artwork.poster;
+        else if (safeId.match(id).hasMatch()) {
+            if (!game->artwork.poster.empty()) path = game->artwork.poster;
+            else if (game->posterAvailable != false) path = "/polaris/v1/games/" + game->id + "/cover";
+        }
         else { value = item; continue; }
         const auto publishAsset = [&](const char* kind, const std::string& route, QSize bounds) {
             if (route.empty()) return;
@@ -68,7 +71,9 @@ QVariantList DeckLibraryArtwork::publish(const backend::DeckLiveHostLibrarySnaps
             auto key = existing.value(identity);
             if (key.isEmpty()) key = QString::number(++nextKey_);
             item.insert(kind, "image://library-art/" + key);
-            next.insert(key, {host, id, route, identity, bounds, QString::fromLatin1(kind)});
+            const bool legacyPoster = std::string_view(kind) == "poster" &&
+                (standard || route == "/polaris/v1/games/" + game->id + "/cover");
+            next.insert(key, {host, id, route, identity, bounds, QString::fromLatin1(kind), legacyPoster});
         };
         publishAsset("poster", path, {400, 600});
         if (!standard) {
@@ -148,6 +153,11 @@ QImage DeckLibraryArtwork::requestImage(const QString& id, QSize* size, const QS
     if (!response.transportOk || response.status != 200 || response.body.empty() ||
         response.body.size() > 4 * 1024 * 1024) return {};
     QByteArray bytes(response.body.data(), static_cast<qsizetype>(response.body.size()));
+    // A successful legacy response can be the host's stock box.png. Genuine
+    // unlettered artwork, including a role explicitly chosen by the player, is kept.
+    if (entry.legacyPoster && bytes.size() == 680 &&
+        QCryptographicHash::hash(bytes, QCryptographicHash::Sha256) == QByteArray::fromHex(
+            "d9164ebd069b5f735eb8efc557801778498da37f572ef70e3d35604739e6c613")) return {};
     QBuffer buffer(&bytes);
     buffer.open(QIODevice::ReadOnly);
     QImageReader reader(&buffer);

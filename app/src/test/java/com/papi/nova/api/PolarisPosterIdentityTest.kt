@@ -113,11 +113,10 @@ class PolarisPosterIdentityTest {
         assertTitle(target, "Big Walk")
     }
 
-    @Test fun aSuccessfulImageReplacesTheNamedLoadingPosterIncludingALegacyGenericBox() {
+    @Test fun aGenuineLegacyImageReplacesTheNamedLoadingPoster() {
         val target = view()
         client { response(it, 200, png()) }.loadCoverInto(target, game())
         finish(target)
-        // No placeholder detection is invented for a successful legacy image response.
         assertTrue(target.drawable is BitmapDrawable)
         assertEquals(2, (target.drawable as BitmapDrawable).bitmap.width)
         assertEquals(3, (target.drawable as BitmapDrawable).bitmap.height)

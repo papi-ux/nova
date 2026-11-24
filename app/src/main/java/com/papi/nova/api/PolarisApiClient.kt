@@ -368,6 +368,14 @@ class PolarisApiClient @JvmOverloads constructor(
         private val PROVIDER_GAME_ID = Regex("[1-9][0-9]{0,19}")
         private val STEAM_APP_ID = Regex("[1-9][0-9]{0,9}")
         private val ARTWORK_KINDS = listOf("poster", "hero", "logo", "icon")
+        // Polaris' legacy cover endpoint can return its bundled box.png with HTTP 200.
+        // Only those exact bytes stand in for missing artwork.
+        private val stockLegacyBoxDigest = "d9164ebd069b5f735eb8efc557801778498da37f572ef70e3d35604739e6c613"
+            .chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+
+        private fun isStockLegacyBox(bytes: ByteArray): Boolean =
+            bytes.size == 680 && java.security.MessageDigest.getInstance("SHA-256").digest(bytes).contentEquals(stockLegacyBoxDigest)
+
         private const val MAX_ARTWORK_JSON_BYTES = 1024 * 1024
         private const val ARTWORK_REQUEST_TIMEOUT_SECONDS = 120L
 
@@ -425,6 +433,8 @@ class PolarisApiClient @JvmOverloads constructor(
             val asset = game.artworkAsset(normalizedKind)?.takeIf { it.cached }
             return if (asset != null) {
                 "manifest:${game.id}:$normalizedKind:${game.artwork?.revision.orEmpty()}:${asset.url}"
+            } else if (normalizedKind == PolarisGame.ARTWORK_KIND_POSTER && game.space == null) {
+                "poster:${game.id}:${game.name}:${game.posterAvailable}:${game.artwork?.revision.orEmpty()}:${game.coverUrl}"
             } else {
                 "legacy:${game.id}:${game.coverUrl}"
             }
@@ -612,6 +622,16 @@ class PolarisApiClient @JvmOverloads constructor(
             return space.target != "big-picture-v1" && game.coverUrl.isBlank() && game.artwork == null
         }
 
+        private val utilityIds = setOf(
+            "8902cb19-674a-403d-a587-41b092e900ba", "eaac6159-089a-46a9-9e24-6436885f6610",
+            "8cb5c136-da67-4f99-b4a1-f9cd35005cf4", "e16cbe1b-295d-4632-9a76-ec4180c857d3",
+        )
+
+        internal fun usesGameTitleCard(game: PolarisGame): Boolean =
+            game.space == null && !game.steamBigPicture && !com.papi.nova.manager.WorkerLaunchContract.isProfileApp(game.id) &&
+                game.id.lowercase() !in utilityIds && game.source != "desktop" &&
+                game.category !in setOf("desktop", "utility", "launcher")
+
         @JvmStatic
         fun selectArtworkUrl(
             host: String,
@@ -635,7 +655,7 @@ class PolarisApiClient @JvmOverloads constructor(
                 ?.takeIf { it.cached }
                 ?.let { resolveManifestPath(host, port, it.url) }
                 ?.let { return it }
-            if (normalizedKind != PolarisGame.ARTWORK_KIND_POSTER) return null
+            if (normalizedKind != PolarisGame.ARTWORK_KIND_POSTER || game.posterAvailable == false) return null
 
             val legacy = game.coverUrl.trim()
             if (legacy.startsWith("/")) {
@@ -3156,10 +3176,11 @@ class PolarisApiClient @JvmOverloads constructor(
     private data class ArtworkLoadSpec(
         val gameId: String,
         val gameName: String,
+        val ordinaryGame: Boolean,
         val kind: String,
         val imageUrl: String?,
         val revision: String,
-        val usesManifest: Boolean,
+        val legacyPoster: Boolean,
         val targetWidth: Int,
         val targetHeight: Int,
         val cacheKey: String,
@@ -3178,7 +3199,8 @@ class PolarisApiClient @JvmOverloads constructor(
         // Space artwork comes through its own route without a manifest asset, but the
         // manifest revision still says when it changed, which is all the disk cache needs.
         val spaceArtwork = !usesManifest && game.space != null && imageUrl?.contains("/space-artwork/") == true
-        val revision = if (usesManifest || spaceArtwork) game.artwork?.revision.orEmpty() else ""
+        val legacyPoster = !usesManifest && game.space == null && normalizedKind == PolarisGame.ARTWORK_KIND_POSTER
+        val revision = if (usesManifest || spaceArtwork || legacyPoster) game.artwork?.revision.orEmpty() else ""
         val cacheOnDisk = usesManifest || (spaceArtwork && revision.isNotBlank())
         // The decode bucket is part of the cache key: a poster-res bitmap must never be
         // served where the full-screen hero bucket is expected, and vice versa.
@@ -3186,6 +3208,8 @@ class PolarisApiClient @JvmOverloads constructor(
         val sizeBucket = "w${targetWidth}h$targetHeight"
         val cacheKey = if (usesManifest) {
             "polaris-artwork:${game.id}:$normalizedKind:$revision:$sizeBucket:$manifestUrl"
+        } else if (legacyPoster) {
+            "polaris-cover:${artworkPresentationKey(game, normalizedKind)}:$sizeBucket"
         } else {
             "polaris-cover:${game.id}:$normalizedKind:$revision:$sizeBucket:${game.coverUrl}"
         }
@@ -3193,10 +3217,11 @@ class PolarisApiClient @JvmOverloads constructor(
         return ArtworkLoadSpec(
             gameId = game.id,
             gameName = game.name,
+            ordinaryGame = usesGameTitleCard(game),
             kind = normalizedKind,
             imageUrl = imageUrl,
             revision = revision,
-            usesManifest = usesManifest,
+            legacyPoster = legacyPoster,
             targetWidth = targetWidth,
             targetHeight = targetHeight,
             cacheKey = cacheKey,
@@ -3228,7 +3253,7 @@ class PolarisApiClient @JvmOverloads constructor(
         } else null
         val bitmap = exactDisk ?: run {
             val fetched = fetchArtwork(imageUrl, spec.targetWidth, spec.targetHeight)
-            if (fetched != null) {
+            if (fetched != null && !(spec.legacyPoster && isStockLegacyBox(fetched.bytes))) {
                 if (spec.cacheOnDisk) {
                     artworkDiskCache.store(
                         spec.gameId,
@@ -3261,7 +3286,8 @@ class PolarisApiClient @JvmOverloads constructor(
         // A poster still names its game while artwork is loading or unavailable. Real
         // artwork, including the existing stale-disk fallback, replaces this image.
         if (spec.kind == PolarisGame.ARTWORK_KIND_POSTER) {
-            view.setImageDrawable(com.papi.nova.ui.NovaTitleCardDrawable(view.context, spec.gameName))
+            view.setImageDrawable(if (spec.ordinaryGame) com.papi.nova.ui.PolarisGamePoster(view.context, spec.gameName)
+                else com.papi.nova.ui.NovaUtilityTitleCard(view.context, spec.gameName))
         } else {
             view.setImageResource(R.drawable.nova_cover_placeholder)
         }
@@ -3283,7 +3309,7 @@ class PolarisApiClient @JvmOverloads constructor(
             view.setTag(R.id.nova_artwork_request_key, "title-card:${game.id}:${game.name}")
             (view.getTag(R.id.nova_artwork_job) as? Job)?.cancel()
             view.setTag(R.id.nova_artwork_job, null)
-            view.setImageDrawable(com.papi.nova.ui.NovaTitleCardDrawable(view.context, game.name))
+            view.setImageDrawable(com.papi.nova.ui.NovaUtilityTitleCard(view.context, game.name))
             return
         }
         val spec = buildArtworkLoadSpec(game, kind)

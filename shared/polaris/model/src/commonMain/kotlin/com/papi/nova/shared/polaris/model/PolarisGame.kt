@@ -48,7 +48,8 @@ data class PolarisGame(
      * no positional caller shifts, as [playTime] explains.
      */
     @SerialName(PolarisV1.Game.STEAM_BIG_PICTURE) val steamBigPicture: Boolean = false,
-    @SerialName(PolarisV1.Game.STEAM_LIFECYCLE) val steamLifecycle: SteamLifecycle? = null
+    @SerialName(PolarisV1.Game.STEAM_LIFECYCLE) val steamLifecycle: SteamLifecycle? = null,
+    @SerialName(PolarisV1.Game.POSTER_AVAILABLE) val posterAvailable: Boolean? = null,
 ) {
     @Serializable
     data class SteamLifecycle(

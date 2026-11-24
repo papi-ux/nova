@@ -138,6 +138,9 @@ DeckPolarisGame parseGame(const QJsonObject& object) {
     game.steamAppid = toStd(object.value(v1::game::steam_appid).toString());
     game.category = toStd(object.value(v1::game::category).toString());
     game.coverUrl = toStd(object.value(v1::game::cover_url).toString());
+    game.steamBigPicture = object.value(v1::game::steam_big_picture).toBool();
+    const auto posterAvailable = object.value(v1::game::poster_available);
+    if (posterAvailable.isBool()) game.posterAvailable = posterAvailable.toBool();
     game.installed = object.value(v1::game::installed).toBool(true);
     game.hdrSupported = object.value(v1::game::hdr_supported).toBool(false);
     game.displayPlanner = parseDisplayPlanner(object.value(v1::game::display_planner));
@@ -236,9 +239,10 @@ DeckPolarisGame parseGame(const QJsonObject& object) {
         game.artwork.logoX = number("x", 0.0, 1.0, 0.5);
         game.artwork.logoY = number("y", 0.0, 1.0, 0.5);
     }
-    const QJsonArray artworkIdentity{QString::fromStdString(game.coverUrl), QString::fromStdString(game.artwork.revision),
+    QJsonArray artworkIdentity{QString::fromStdString(game.coverUrl), QString::fromStdString(game.artwork.revision),
         QString::fromStdString(game.artwork.poster), QString::fromStdString(game.artwork.hero),
         QString::fromStdString(game.artwork.logo), QString::fromStdString(game.artwork.icon)};
+    if (game.posterAvailable.has_value() && !isSpaceGame(game.id)) artworkIdentity.append(*game.posterAvailable);
     game.artwork.key = QCryptographicHash::hash(QJsonDocument(artworkIdentity).toJson(QJsonDocument::Compact),
         QCryptographicHash::Sha256).toHex().toStdString();
     // A missing/unreadable host mode catalog cannot erase the app's own refusal.
