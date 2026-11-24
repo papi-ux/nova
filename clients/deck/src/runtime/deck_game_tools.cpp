@@ -92,10 +92,13 @@ bool DeckGameTools::selectKind(const QString& kind) {
 bool DeckGameTools::selectArtwork(int index) {
     if (busy() || blocked_ || index < 0 || index >= choices_.size()) return false;
     const auto c = choices_[index].toMap();
-    if (c.value("expiresAt").toLongLong() <= QDateTime::currentSecsSinceEpoch()) { copy_ = "This artwork choice expired. Search again to get fresh choices."; emit stateChanged(); return false; }
     if (selections_.value(kind_).toMap().value("token") == c.value("token")) {
         selections_.remove(kind_);
         copy_ = "Choice undone.";
+    } else if (c.value("expiresAt").toLongLong() <= QDateTime::currentSecsSinceEpoch()) {
+        copy_ = "This artwork choice expired. Search again to get fresh choices.";
+        emit stateChanged();
+        return false;
     } else {
         selections_[kind_] = c;
         copy_ = "Apply saves your selected artwork to this PC.";

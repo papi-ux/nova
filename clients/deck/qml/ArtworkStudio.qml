@@ -29,6 +29,15 @@ Popup {
     property bool wasBusy: false
     property string returnAfterWork: "search"
     readonly property var logoFallback: game.logoTransform || ({scale: 1, x: 0.5, y: 0.5})
+    property var savedLogoPlacement: logoFallback
+    function reloadLogoPlacement() {
+        savedLogoPlacement = settingsProvider ? settingsProvider.logoPlacement(hostId, game.id || "", logoFallback) : logoFallback
+    }
+    onLogoFallbackChanged: if (opened) reloadLogoPlacement()
+    Connections {
+        target: studio.settingsProvider
+        function onLogoPlacementChanged() { studio.reloadLogoPlacement() }
+    }
     Connections {
         target: studio.controller
         function onStateChanged() {
@@ -47,6 +56,7 @@ Popup {
     closePolicy: Popup.CloseOnEscape
     onAboutToShow: {
         resetConfirm = false; current = 0; searchText.text = game.title || ""
+        reloadLogoPlacement()
         if (controller) controller.prepare(hostId, game.id, settingsProvider.load(hostId, game.id).configuration)
     }
     onOpened: searchButton.forceActiveFocus()
@@ -75,10 +85,6 @@ Popup {
         }
         spacing: 4 * studio.unit
         Copy { text: composition.label; font.bold: true }
-        Copy {
-            Layout.fillWidth: true; visible: composition.draft && studio.resetConfirm
-            text: "Custom roles return to automatic artwork."
-        }
         Rectangle {
             id: frame
             Layout.fillWidth: true
@@ -100,7 +106,7 @@ Popup {
             LogoArtwork {
                 objectName: composition.objectName + "-logo"
                 anchors.fill: parent; source: composition.roleSource("logo")
-                placement: studio.settingsProvider ? studio.settingsProvider.logoPlacement(studio.hostId, studio.game.id, studio.logoFallback) : studio.logoFallback
+                placement: studio.savedLogoPlacement
                 description: "Logo"
             }
             Image {
@@ -183,7 +189,7 @@ Popup {
             spacing: 24 * unit
             GridView {
                 id: results; objectName: "artwork-results"
-                Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 2
+                Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1
                 clip: true; model: studio.items
                 cellWidth: width / Math.max(1, Math.floor(width / (175 * unit)))
                 cellHeight: 238 * unit * Math.min(1.15, NovaTheme.fontScale)
@@ -215,13 +221,18 @@ Popup {
             NovaScrollColumn {
                 Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1
                 spacing: 10 * unit
-                Composition { Layout.fillWidth: true }
-                Loader {
+                RowLayout {
                     Layout.fillWidth: true
-                    active: studio.hasDraft
-                    visible: active
-                    sourceComponent: Component { Composition { draft: true } }
+                    spacing: 8 * studio.unit
+                    Composition { Layout.fillWidth: true; Layout.preferredWidth: 1 }
+                    Loader {
+                        Layout.fillWidth: true; Layout.preferredWidth: 1
+                        active: studio.hasDraft
+                        visible: active
+                        sourceComponent: Component { Composition { draft: true } }
+                    }
                 }
+                Copy { Layout.fillWidth: true; visible: studio.resetConfirm; text: "Custom images will be cleared." }
                 Copy { Layout.fillWidth: true; text: choosing ? "Match: " + ((studioState.candidate || {}).title || "") : (studio.items[studio.current] || {}).title || "Search, choose a game match, then select images." }
                 Copy { Layout.fillWidth: true; color: NovaTheme.secondary; text: "Apply saves your choices to this PC." }
                 Copy { Layout.fillWidth: true; text: studioState.copy || ""; color: studioState.uncertain ? NovaTheme.warning : NovaTheme.secondary }
@@ -230,7 +241,7 @@ Popup {
         RowLayout {
             Layout.fillWidth: true
             Action { id: refresh; text: "Refresh art"; enabled: !!controller && !studioState.busy && !studioState.uncertain; onClicked: controller.refreshArtwork(); Keys.onRightPressed: clear.forceActiveFocus(); Keys.onUpPressed: items.length ? studio.itemFocus(current) : searchButton.forceActiveFocus() }
-            Action { id: clear; objectName: "artwork-reset"; text: resetConfirm ? "Confirm clear" : "Clear custom match"; enabled: refresh.enabled && studio.game.customMatch === true; onClicked: { if (resetConfirm) { controller.resetArtwork(); resetConfirm = false } else resetConfirm = true }
+            Action { id: clear; objectName: "artwork-reset"; text: resetConfirm ? "Confirm clear" : "Clear custom match"; enabled: refresh.enabled && studio.game.customMatch !== false; onClicked: { if (resetConfirm) { controller.resetArtwork(); resetConfirm = false } else resetConfirm = true }
                 Keys.onLeftPressed: refresh.forceActiveFocus(); Keys.onRightPressed: discard.forceActiveFocus(); Keys.onUpPressed: searchButton.forceActiveFocus() }
             Action { id: discard; objectName: "artwork-discard"; text: "Discard"; enabled: !!controller && !studioState.busy; onClicked: { controller.discard(); resetConfirm = false }
                 Keys.onLeftPressed: clear.forceActiveFocus(); Keys.onRightPressed: apply.forceActiveFocus(); Keys.onUpPressed: searchButton.forceActiveFocus() }

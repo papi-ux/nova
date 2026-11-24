@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -16,7 +17,7 @@ struct DeckArtworkManifest {
     double logoScale = 1.0;
     double logoX = 0.5;
     double logoY = 0.5;
-    bool customMatch = false;
+    std::optional<bool> customMatch;
     std::vector<std::string> customKinds;
 };
 }

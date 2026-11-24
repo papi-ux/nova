@@ -37,7 +37,7 @@ QVariantList DeckLibraryArtwork::publish(const backend::DeckLiveHostLibrarySnaps
         const auto game = std::find_if(snapshot.library.games.begin(), snapshot.library.games.end(),
             [&](const auto& candidate) { return candidate.id == id.toStdString(); });
         if (game == snapshot.library.games.end() || !resolver_ || game->appId <= 0) { value = item; continue; }
-        item["customMatch"] = game->artwork.customMatch;
+        if (game->artwork.customMatch.has_value()) item["customMatch"] = *game->artwork.customMatch;
         QStringList customKinds;
         for (const auto& kind : game->artwork.customKinds) customKinds << QString::fromStdString(kind);
         item["customArtworkKinds"] = customKinds;

@@ -450,7 +450,7 @@ class NovaArtworkStudioSourceGuardTest {
                 .contains("R.string.nova_artwork_studio_apply")
         )
         assertTrue(
-            studio.contains("if (state.selectedCandidate != null) {") &&
+            studio.contains("if (state.selectedCandidate != null || state.clearingMatch) {") &&
                 studio.section("Column(modifier = Modifier.fillMaxWidth())", "private fun NovaArtworkStudioMatchSummary")
                     .contains("R.string.nova_artwork_studio_apply")
         )

@@ -29,6 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class NovaArtworkStudioComparisonTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
@@ -52,13 +53,13 @@ class NovaArtworkStudioComparisonTest {
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         File(folder, "$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
     }
-    private fun composition(draftRoles: Set<String>? = null) {
+    private fun composition(draftRoles: Set<String>? = null, savedRoles: Set<String> = roles.keys) {
         rule.onNodeWithTag("artwork-saved").assertExists()
         if (draftRoles == null) rule.onNodeWithTag("artwork-draft").assertDoesNotExist()
         else rule.onNodeWithTag("artwork-draft").assertExists()
         for ((kind, res) in roleDescriptions) {
             val image = hasContentDescription(label(res))
-            rule.onAllNodes(image and hasAnyAncestor(hasTestTag("artwork-saved")), true).assertCountEquals(1)
+            rule.onAllNodes(image and hasAnyAncestor(hasTestTag("artwork-saved")), true).assertCountEquals(if (kind in savedRoles) 1 else 0)
             rule.onAllNodes(image and hasAnyAncestor(hasTestTag("artwork-draft")), true)
                 .assertCountEquals(if (draftRoles?.contains(kind) == true) 1 else 0)
         }
@@ -93,12 +94,27 @@ class NovaArtworkStudioComparisonTest {
                             onApply = { candidate, picked ->
                                 assertEquals(match.providerGameId, candidate.providerGameId)
                                 applied.add(saved.id to picked)
+                                val old = requireNotNull(saved.artwork)
+                                saved = saved.copy(artwork = old.copy(
+                                    revision = "applied", assets = old.assets.copy(poster = game(saved.id).posterArtwork),
+                                    match = PolarisGame.ArtworkMatch(source = candidate.provider, providerGameId = candidate.providerGameId,
+                                        title = candidate.title, manual = true),
+                                    override = PolarisGame.ArtworkOverride(active = true, kinds = picked.keys.toList()),
+                                ))
                                 state = NovaArtworkStudioState.from(saved)
                             },
-                            onClear = { cleared.add(saved.id); state = NovaArtworkStudioState.from(saved) },
+                            onClear = {
+                                cleared.add(saved.id)
+                                val old = requireNotNull(saved.artwork)
+                                saved = saved.copy(artwork = old.copy(revision = "cleared", assets = old.assets.copy(poster = null),
+                                    override = PolarisGame.ArtworkOverride()))
+                                state = NovaArtworkStudioState.from(saved)
+                            },
                             onTransform = { _, _, _ -> }, candidatePreviewLoader = { _, _ -> },
-                            currentArtworkPresentationKey = { "${saved.id}:$it" },
-                            currentArtworkLoader = { view, kind -> view.setImageResource(android.R.color.transparent); view.setBackgroundColor(roles.getValue(kind)) },
+                            currentArtworkPresentationKey = { "${saved.id}:${saved.artwork?.revision}:$it" },
+                            currentArtworkLoader = { view, kind ->
+                                view.setBackgroundColor(if (saved.artwork?.revision == "applied" && kind == "poster") Color.CYAN else roles.getValue(kind))
+                            },
                             choicePreviewLoader = { view, _ -> view.setBackgroundColor(Color.CYAN) },
                         )
                     }
@@ -140,7 +156,8 @@ class NovaArtworkStudioComparisonTest {
         assertEquals(emptyList<String>(), cleared)
         clickText(R.string.nova_artwork_clear_match)
         clickText(R.string.nova_artwork_confirm_clear)
-        composition()
+        composition(savedRoles = roles.keys - "poster")
+        rule.onNodeWithText(label(R.string.nova_artwork_clear_match)).assertDoesNotExist()
         clickDescription(label(R.string.nova_artwork_search_description))
         rule.onAllNodesWithContentDescription(label(R.string.nova_artwork_select_identity_description, match.title))[0].performClick()
         clickDescription(second)

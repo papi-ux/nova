@@ -997,7 +997,7 @@ class NovaLibrarySourceGuardTest {
         assertTrue(
             "artwork preferences should start collapsed wherever the studio is one row among many",
             panel.contains("initiallyExpanded: Boolean = false") &&
-                panel.contains("var expanded by remember(initialQuery) { mutableStateOf(initiallyExpanded) }")
+                panel.contains("var expanded by remember(state.gameId, initialQuery) { mutableStateOf(initiallyExpanded) }")
         )
         assertTrue(
             "the destination that is nothing but the studio should open it, not cost a tap and leave the window empty",

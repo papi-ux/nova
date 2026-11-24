@@ -218,8 +218,9 @@ DeckPolarisGame parseGame(const QJsonObject& object) {
         game.artwork.logo = assetPath("logo");
         game.artwork.icon = assetPath("icon");
         const auto custom = artwork.value("override").toObject();
-        game.artwork.customMatch = custom.value("active").toBool();
-        if (game.artwork.customMatch) {
+        const auto active = custom.value("active");
+        if (active.isBool()) game.artwork.customMatch = active.toBool();
+        if (game.artwork.customMatch.value_or(false)) {
             const auto kinds = custom.value("kinds").toArray();
             for (const auto *kind : {"poster", "hero", "logo", "icon"}) {
                 if (kinds.contains(QLatin1String(kind))) game.artwork.customKinds.emplace_back(kind);

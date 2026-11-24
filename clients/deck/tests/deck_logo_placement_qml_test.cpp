@@ -64,6 +64,7 @@ int main(int argc,char** argv) {
     check(window->activeFocusItem()==item("artwork-logo-placement"),"focus did not return to Studio");
     click("artwork-logo-placement");click("logo-larger");click("logo-right");click("logo-save");
     const auto saved=settings.logoPlacement("host","game",fallback);
+    check(item("artwork-saved-logo")->property("placement").toMap()==saved,"saved composition did not update logo placement");
     check(saved["scale"]==1.5 && saved["x"]==0.25 && DeckPlaySettings(config.filePath("play.ini")).logoPlacement("host","game",fallback)==saved,"save/restart lost placement");
     click("artwork-logo-placement");QMetaObject::invokeMethod(root.get(),"large");window->resize(960,600);settle();click("logo-down");
     for(const char* name:{"logo-save","logo-cancel"}){auto* p=item(name);auto pos=p->mapToScene({0,0});check(pos.y()>=0 && pos.y()+p->height()<=600,"footer offscreen at 130%");}

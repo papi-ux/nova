@@ -238,8 +238,11 @@ void testArtworkManifestBoundaries() {
     auto custom = manifest;
     custom["override"] = QJsonObject{{"active",true},{"kinds",QJsonArray{"poster","foreign","poster"}}};
     const auto overridden = parse(custom);
-    assert(overridden.customMatch && overridden.customKinds == std::vector<std::string>{"poster"});
-    assert(!valid.customMatch && valid.customKinds.empty());
+    assert(overridden.customMatch.value_or(false) && overridden.customKinds == std::vector<std::string>{"poster"});
+    assert(!valid.customMatch.has_value() && valid.customKinds.empty());
+    custom["override"] = QJsonObject{{"active",false},{"kinds",QJsonArray{"poster"}}};
+    const auto automatic = parse(custom);
+    assert(automatic.customMatch == false && automatic.customKinds.empty());
     auto transformed = manifest;
     transformed["override"] = QJsonObject{{"logo_transform",QJsonObject{{"scale",2.5},{"x",0.1},{"y",0.9}}}};
     const auto layout = parse(transformed);
