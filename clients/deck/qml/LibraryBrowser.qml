@@ -958,6 +958,7 @@ FocusScope {
                                     }
                                     Image {
                                         id: poster
+                                        objectName: "poster-art-" + modelData.id
                                         anchors.fill: parent
                                         source: modelData.poster || ""
                                         asynchronous: true
@@ -966,16 +967,30 @@ FocusScope {
                                         sourceSize.height: 600
                                         visible: true
                                     }
+                                    Image {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        anchors.top: parent.top
+                                        anchors.topMargin: 6 * unit
+                                        width: parent.width * 0.40
+                                        height: width
+                                        opacity: 0.24
+                                        visible: poster.status !== Image.Ready
+                                        source: visible ? "../packaging/flatpak/com.papi_ux.Nova.svg" : ""
+                                        fillMode: Image.PreserveAspectFit
+                                    }
                                     CopyLabel {
-                                        anchors.centerIn: parent
-                                        width: parent.width - 24 * unit
+                                        objectName: "poster-title-" + modelData.id
+                                        anchors.fill: parent
+                                        anchors.margins: 10 * unit
                                         visible: poster.status !== Image.Ready
                                         text: modelData.title
                                         font.pixelSize: (stageMode ? 20 : preferences.layoutMode === "compact" ? 16 : 23) * unit * NovaTheme.fontScale
                                         font.weight: Font.DemiBold
                                         horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
                                         wrapMode: Text.Wrap
-                                        maximumLineCount: 5
+                                        fontSizeMode: Text.Fit
+                                        minimumPixelSize: Math.max(10, 12 * unit)
                                     }
                                 }
                                 Rectangle {

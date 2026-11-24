@@ -9,11 +9,11 @@ import android.graphics.PixelFormat
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
-import android.text.TextUtils
 import androidx.appcompat.content.res.AppCompatResources
 import com.papi.nova.R
 
@@ -26,7 +26,9 @@ import com.papi.nova.R
  * that game's poster, so it shows wherever a poster does and the artwork stays free of overlays.
  */
 internal class NovaTitleCardDrawable(context: Context, val title: String) : Drawable() {
-    private val backdrop = AppCompatResources.getDrawable(context, R.drawable.nova_cover_placeholder)?.mutate()
+    private val backdrop = (AppCompatResources.getDrawable(context, R.drawable.nova_cover_placeholder)?.mutate() as? LayerDrawable)?.apply {
+        findDrawableByLayerId(R.id.nova_title_card_mark)?.alpha = 65
+    }
     private val density = context.resources.displayMetrics.density
     private val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFF4EEF8.toInt()
@@ -43,7 +45,12 @@ internal class NovaTitleCardDrawable(context: Context, val title: String) : Draw
         val inset = area.width() * INSET
         text.textSize = (area.width() * TEXT_SIZE).coerceIn(MIN_TEXT_SP * density, MAX_TEXT_SP * density)
         val width = (area.width() - 2 * inset).toInt().coerceAtLeast(1)
-        val layout = nameLayout(width)
+        val height = (area.height() - 2 * inset).coerceAtLeast(1f)
+        var layout = nameLayout(width)
+        while (layout.height > height && text.textSize > MIN_TEXT_SP * density) {
+            text.textSize = (text.textSize - density).coerceAtLeast(MIN_TEXT_SP * density)
+            layout = nameLayout(width)
+        }
         val top = area.bottom - inset - layout.height
         // The name sits on the placeholder's own dark end, deepened so it reads on any theme.
         scrim.shader = LinearGradient(
@@ -61,15 +68,11 @@ internal class NovaTitleCardDrawable(context: Context, val title: String) : Draw
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             return StaticLayout.Builder.obtain(title, 0, title.length, text, width)
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setMaxLines(MAX_LINES)
-                .setEllipsize(TextUtils.TruncateAt.END)
                 .setIncludePad(false)
                 .build()
         }
-        // Android 5 has no builder and no line limit, so the name is cut to what the lines hold first.
-        val fitted = TextUtils.ellipsize(title, text, width * MAX_LINES.toFloat(), TextUtils.TruncateAt.END)
         @Suppress("DEPRECATION")
-        return StaticLayout(fitted, text, width, Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false)
+        return StaticLayout(title, text, width, Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false)
     }
 
     override fun setAlpha(alpha: Int) {
@@ -91,6 +94,5 @@ internal class NovaTitleCardDrawable(context: Context, val title: String) : Draw
         const val TEXT_SIZE = 0.11f
         const val MIN_TEXT_SP = 11f
         const val MAX_TEXT_SP = 22f
-        const val MAX_LINES = 3
     }
 }

@@ -908,6 +908,7 @@ if(NOVA_DECK_BUILD_QT_SHELL)
         qt_add_qml_module(nova-deck
             URI Nova.Deck
             VERSION 0.1
+            RESOURCES packaging/flatpak/com.papi_ux.Nova.svg
             QML_FILES
                 qml/NovaTheme.qml
                 qml/NovaHudPreferences.qml
@@ -1224,6 +1225,14 @@ if(NOVA_DECK_BUILD_QT_SHELL)
             target_compile_definitions(nova_deck_resume_qml_test PRIVATE NOVA_DECK_QML_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/qml")
             add_test(NAME nova_deck_resume_qml_test COMMAND nova_deck_resume_qml_test)
             set_tests_properties(nova_deck_resume_qml_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" TIMEOUT 30)
+            add_executable(nova_deck_readable_posters_qml_test tests/deck_readable_posters_qml_test.cpp)
+            target_link_libraries(nova_deck_readable_posters_qml_test PRIVATE nova_deck_core Qt6::QuickControls2 Qt6::Test)
+            target_compile_definitions(nova_deck_readable_posters_qml_test PRIVATE
+                NOVA_DECK_QML_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/qml"
+                NOVA_POSTER_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/../../app/src/androidTest/assets/readable-posters")
+            add_test(NAME nova_deck_readable_posters_qml_test COMMAND nova_deck_readable_posters_qml_test)
+            set_tests_properties(nova_deck_readable_posters_qml_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" TIMEOUT 60)
+
             add_executable(nova_deck_library_refresh_focus_qml_test tests/deck_library_refresh_focus_qml_test.cpp)
             target_link_libraries(nova_deck_library_refresh_focus_qml_test PRIVATE nova_deck_core Qt6::QuickControls2 Qt6::Test)
             target_compile_definitions(nova_deck_library_refresh_focus_qml_test PRIVATE NOVA_DECK_QML_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/qml")

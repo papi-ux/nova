@@ -23,7 +23,7 @@ public:
     // image URL QML holds; empty when none was read or it has none. Never fetches.
     QString tintFor(const QString& source);
 private:
-    struct Entry { QString host, game; std::string path; QByteArray identity; QSize bounds; QString kind; };
+    struct Entry { QString host, game; std::string path; QByteArray identity; QSize bounds; QString kind; bool legacyPoster = false; };
     QMutex mutex_;
     quint64 nextKey_ = 0;
     QHash<QString, Entry> entries_;

@@ -769,6 +769,30 @@ class PolarisApiClientParsingTest {
     }
 
     @Test
+    fun posterAvailabilityPreservesOldResponsesAndPrioritizesACachedRole() {
+        fun row(value: Any?): PolarisGame = PolarisGameJsonAdapter.fromJson(
+            JSONObject().put("id", "g").put("name", "Longshot").put("poster_available", value))
+        val absent = row(null)
+        val positive = row(true)
+        val negative = row(false)
+        assertNull(absent.posterAvailable)
+        assertNull(row("false").posterAvailable)
+        assertEquals(true, positive.posterAvailable)
+        assertEquals(false, negative.posterAvailable)
+        fun url(game: PolarisGame) = PolarisApiClient.selectArtworkUrl("host", 47984, game, "poster")
+        assertNotNull(url(absent))
+        assertEquals(url(absent), url(positive))
+        assertNull(url(negative))
+        val role = PolarisGame.ArtworkAsset("/polaris/v1/games/g/artwork/poster", cached = true)
+        val withRole = negative.copy(artwork = PolarisGame.ArtworkManifest(
+            revision = "manual", assets = PolarisGame.ArtworkAssets(poster = role)))
+        assertEquals("https://host:47984" + role.url, url(withRole))
+        assertEquals(false, PolarisGameJson.decode(PolarisGameJson.encode(negative))?.posterAvailable)
+        assertFalse(PolarisApiClient.artworkPresentationKey(positive, "poster") ==
+            PolarisApiClient.artworkPresentationKey(negative, "poster"))
+    }
+
+    @Test
     fun artworkPresentationKeyTracksRevisionAndLegacyCoverChanges() {
         val asset = PolarisGame.ArtworkAsset(url = "/polaris/v1/games/g/artwork/poster", cached = true)
         fun game(revision: String) = PolarisGame(id = "g", artwork = PolarisGame.ArtworkManifest(revision = revision, assets = PolarisGame.ArtworkAssets(poster = asset)))

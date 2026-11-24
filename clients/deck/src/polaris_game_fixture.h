@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -61,6 +62,7 @@ struct PolarisGameFixture {
     DeckLaunchModePolicy launchPolicy;
     DeckStreamCapabilities streamCapabilities;
     DeckDisplayPlanner displayPlanner;
+    std::optional<bool> posterAvailable;
 };
 
 struct PolarisGameLibraryFixture {

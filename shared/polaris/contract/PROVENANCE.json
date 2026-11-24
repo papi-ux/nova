@@ -1,10 +1,10 @@
 {
   "upstream_repository": "papi-ux/polaris",
-  "upstream_commit": "07e68ae6292f61f57830f0bdfbad139d3e714ebe",
+  "upstream_commit": "a627cc3b22d3c1117da1213936c24fddee0540ea",
   "upstream_schema": "docs/nova-contract.json",
-  "schema_sha256": "ff38a357ec532c67936b8b7de9c976c745018026c19071c1cb7aa7b532c3f85e",
+  "schema_sha256": "dc3976b369c42b268e1e9de28eeb98c0c1f1069223a3052c7d915abdc4d8a6b5",
   "upstream_generator": "scripts/generate-polaris-contract.py",
-  "generator_sha256": "9f790644cbcae30dc10ab33956c6c508cec94f089cade9d406f39350d945186d",
+  "generator_sha256": "58ccdbdf8f9e8fd1f45c379345f311d0693a9114edabab76d5d99adb7054013e",
   "nova_driver": "tools/generate-nova-polaris-contract.py",
-  "scope": "Explicit re-vendor for session_vrr and session_vrr_host_pacing readers (Nova #241); all declared consumers preserved"
+  "scope": "Optional ordinary game poster availability for Android and Deck (Nova #515 and #512); all declared consumers preserved"
 }

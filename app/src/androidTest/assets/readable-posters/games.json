@@ -1,0 +1,73 @@
+{
+  "total": 6,
+  "games": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "app_id": 9101,
+      "name": "Longshot",
+      "source": "manual",
+      "installed": true,
+      "cover_url": "/polaris/v1/games/00000000-0000-4000-8000-000000000001/cover",
+      "poster_available": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "app_id": 9102,
+      "name": "Lunar Drift",
+      "source": "manual",
+      "installed": true,
+      "cover_url": "/polaris/v1/games/00000000-0000-4000-8000-000000000002/cover"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "app_id": 9103,
+      "name": "Lake of Lanterns",
+      "source": "manual",
+      "installed": true,
+      "cover_url": "/polaris/v1/games/00000000-0000-4000-8000-000000000003/cover",
+      "poster_available": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "app_id": 9104,
+      "name": "星の図書館と遠い銀河の旅人たち",
+      "source": "manual",
+      "installed": true,
+      "cover_url": "/polaris/v1/games/00000000-0000-4000-8000-000000000004/cover"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "app_id": 9105,
+      "name": "Longshot",
+      "source": "manual",
+      "installed": true,
+      "cover_url": "/polaris/v1/games/00000000-0000-4000-8000-000000000005/cover",
+      "poster_available": "false"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "app_id": 9106,
+      "name": "Painted Valley",
+      "source": "manual",
+      "installed": true,
+      "cover_url": "/polaris/v1/games/00000000-0000-4000-8000-000000000006/cover",
+      "poster_available": false,
+      "artwork": {
+        "version": 1,
+        "revision": "manual-1",
+        "assets": {
+          "poster": {
+            "url": "/polaris/v1/games/00000000-0000-4000-8000-000000000006/artwork/poster",
+            "cached": true
+          }
+        },
+        "override": {
+          "active": true,
+          "kinds": [
+            "poster"
+          ]
+        }
+      }
+    }
+  ]
+}

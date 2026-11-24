@@ -368,6 +368,14 @@ class PolarisApiClient @JvmOverloads constructor(
         private val PROVIDER_GAME_ID = Regex("[1-9][0-9]{0,19}")
         private val STEAM_APP_ID = Regex("[1-9][0-9]{0,9}")
         private val ARTWORK_KINDS = listOf("poster", "hero", "logo", "icon")
+        // Polaris' legacy cover endpoint can return its bundled box.png with HTTP 200.
+        // Only those exact bytes stand in for missing artwork.
+        private val stockLegacyBoxDigest = "d9164ebd069b5f735eb8efc557801778498da37f572ef70e3d35604739e6c613"
+            .chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+
+        private fun isStockLegacyBox(bytes: ByteArray): Boolean =
+            bytes.size == 680 && java.security.MessageDigest.getInstance("SHA-256").digest(bytes).contentEquals(stockLegacyBoxDigest)
+
         private const val MAX_ARTWORK_JSON_BYTES = 1024 * 1024
         private const val ARTWORK_REQUEST_TIMEOUT_SECONDS = 120L
 
@@ -425,6 +433,8 @@ class PolarisApiClient @JvmOverloads constructor(
             val asset = game.artworkAsset(normalizedKind)?.takeIf { it.cached }
             return if (asset != null) {
                 "manifest:${game.id}:$normalizedKind:${game.artwork?.revision.orEmpty()}:${asset.url}"
+            } else if (normalizedKind == PolarisGame.ARTWORK_KIND_POSTER && game.space == null) {
+                "poster:${game.id}:${game.name}:${game.posterAvailable}:${game.artwork?.revision.orEmpty()}:${game.coverUrl}"
             } else {
                 "legacy:${game.id}:${game.coverUrl}"
             }
@@ -635,7 +645,7 @@ class PolarisApiClient @JvmOverloads constructor(
                 ?.takeIf { it.cached }
                 ?.let { resolveManifestPath(host, port, it.url) }
                 ?.let { return it }
-            if (normalizedKind != PolarisGame.ARTWORK_KIND_POSTER) return null
+            if (normalizedKind != PolarisGame.ARTWORK_KIND_POSTER || game.posterAvailable == false) return null
 
             val legacy = game.coverUrl.trim()
             if (legacy.startsWith("/")) {
@@ -3159,7 +3169,7 @@ class PolarisApiClient @JvmOverloads constructor(
         val kind: String,
         val imageUrl: String?,
         val revision: String,
-        val usesManifest: Boolean,
+        val legacyPoster: Boolean,
         val targetWidth: Int,
         val targetHeight: Int,
         val cacheKey: String,
@@ -3178,7 +3188,8 @@ class PolarisApiClient @JvmOverloads constructor(
         // Space artwork comes through its own route without a manifest asset, but the
         // manifest revision still says when it changed, which is all the disk cache needs.
         val spaceArtwork = !usesManifest && game.space != null && imageUrl?.contains("/space-artwork/") == true
-        val revision = if (usesManifest || spaceArtwork) game.artwork?.revision.orEmpty() else ""
+        val legacyPoster = !usesManifest && game.space == null && normalizedKind == PolarisGame.ARTWORK_KIND_POSTER
+        val revision = if (usesManifest || spaceArtwork || legacyPoster) game.artwork?.revision.orEmpty() else ""
         val cacheOnDisk = usesManifest || (spaceArtwork && revision.isNotBlank())
         // The decode bucket is part of the cache key: a poster-res bitmap must never be
         // served where the full-screen hero bucket is expected, and vice versa.
@@ -3186,6 +3197,8 @@ class PolarisApiClient @JvmOverloads constructor(
         val sizeBucket = "w${targetWidth}h$targetHeight"
         val cacheKey = if (usesManifest) {
             "polaris-artwork:${game.id}:$normalizedKind:$revision:$sizeBucket:$manifestUrl"
+        } else if (legacyPoster) {
+            "polaris-cover:${artworkPresentationKey(game, normalizedKind)}:$sizeBucket"
         } else {
             "polaris-cover:${game.id}:$normalizedKind:$revision:$sizeBucket:${game.coverUrl}"
         }
@@ -3196,7 +3209,7 @@ class PolarisApiClient @JvmOverloads constructor(
             kind = normalizedKind,
             imageUrl = imageUrl,
             revision = revision,
-            usesManifest = usesManifest,
+            legacyPoster = legacyPoster,
             targetWidth = targetWidth,
             targetHeight = targetHeight,
             cacheKey = cacheKey,
@@ -3228,7 +3241,7 @@ class PolarisApiClient @JvmOverloads constructor(
         } else null
         val bitmap = exactDisk ?: run {
             val fetched = fetchArtwork(imageUrl, spec.targetWidth, spec.targetHeight)
-            if (fetched != null) {
+            if (fetched != null && !(spec.legacyPoster && isStockLegacyBox(fetched.bytes))) {
                 if (spec.cacheOnDisk) {
                     artworkDiskCache.store(
                         spec.gameId,

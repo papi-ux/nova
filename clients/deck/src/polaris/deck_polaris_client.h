@@ -137,6 +137,7 @@ struct DeckPolarisGame {
     std::optional<bool> launchAsAvailable;
     std::string launchAsUnavailableReason;
     bool launchFollowsHostDefault = true;
+    std::optional<bool> posterAvailable;
 };
 
 struct DeckPolarisGamesPage {
