@@ -1080,6 +1080,7 @@ private fun NovaArtworkLogoTransformControls(
 ) {
     Text(
         text = stringResource(R.string.nova_artwork_logo_controls),
+        color = LocalNovaComposeColors.current.textSecondary,
         fontSize = 12.sp,
         modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
     )
