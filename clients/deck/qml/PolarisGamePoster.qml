@@ -4,6 +4,7 @@ Rectangle {
     id: cover
     required property string title
     required property string gameId
+    readonly property int titlePixelSize: Math.max(1, Math.round(width * 0.13))
     color: "#2A2840"
 
     FontLoader {
@@ -46,8 +47,8 @@ Rectangle {
         textFormat: Text.PlainText
         font.family: face.name
         font.weight: Font.Bold
-        font.pixelSize: Math.max(1, Math.round(cover.width * 0.13))
-        font.letterSpacing: -font.pixelSize * 0.025
+        font.pixelSize: cover.titlePixelSize
+        font.letterSpacing: -cover.titlePixelSize * 0.025
         fontSizeMode: Text.Fit
         minimumPixelSize: 1
         verticalAlignment: Text.AlignBottom
