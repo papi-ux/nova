@@ -356,6 +356,8 @@
     <string name="nova_play_setup_fact_limited_by">Limited By</string>
     <string name="nova_play_setup_fact_asked">Asked / Granted</string>
     <string name="nova_play_setup_fact_profile">Profile</string>
+    <!-- What the host expects of HDR for this launch (#519). -->
+    <string name="nova_play_setup_fact_hdr">HDR</string>
     <string name="nova_play_setup_granted_format">Granted: %1$s</string>
     <string name="nova_play_setup_compare_where">If you changed where it runs</string>
     <string name="nova_play_setup_fact_host_default">Host Default</string>

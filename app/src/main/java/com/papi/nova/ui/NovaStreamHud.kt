@@ -82,6 +82,8 @@ class NovaStreamHud(
     private var lastPacketLossPct = -1.0
     private var lastRttVarianceMs = -1
     private var lastFramesLost = -1L
+    // The decoder's negotiated format and HDR signal, for the HUD's HDR or SDR and bit depth (#519).
+    private var lastDecodedDynamicRange: NovaDecodedDynamicRange? = null
     private var currentBitrateKbps = 0
     var lastCodec = ""
     var lastBitrateKbps = 0
@@ -207,6 +209,7 @@ class NovaStreamHud(
         lastPacketLossPct = -1.0
         lastRttVarianceMs = -1
         lastFramesLost = -1L
+        lastDecodedDynamicRange = null
     }
 
     private fun setupTouchHandler(view: View) {
@@ -389,6 +392,7 @@ class NovaStreamHud(
             lastPacketLossPct = sample.packetLossPct
             lastRttVarianceMs = sample.rttVarianceMs
             lastFramesLost = sample.framesLost
+            lastDecodedDynamicRange = NovaDecodedDynamicRange.of(sample)
             // The display helpers above own the HUD's rolling averages. Preserve the
             // exact cumulative decoder evidence too, so Copy diagnostics reports the
             // same raw sample that Doctor uploads instead of default zero counters.
@@ -545,6 +549,7 @@ class NovaStreamHud(
             hostFresh = hostFresh,
             launchPresetLabel = launchPresetLabel,
             displayModeHz = currentDisplayModeHz,
+            decodedDynamicRange = lastDecodedDynamicRange,
             presentation = if (mediaFresh) {
                 presentation?.invoke(lastSessionStatus, hostFresh, currentDisplayModeHz)
             } else {

@@ -469,6 +469,8 @@ class PyroWaveDecoderRenderer(
                 receivedVideoPayloadKbps = videoPayloadRate.sample(readVideoPayloadSnapshot()),
                 frameSubmission = readFrameSubmissionSnapshot(frameSubmissionEpoch),
                 frameSubmissionProducer = frameSubmissionProducer,
+                // The format decides this renderer's colourimetry; it has no HDR mode signal.
+                videoFormat = format,
             )
         )
 

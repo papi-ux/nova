@@ -193,7 +193,9 @@ data class NovaHudUiState(
             launchPresetLabel: String = "",
             liveTuningLine: NovaLiveTuningLine? = null,
             displayModeHz: Float? = null,
-            presentation: com.papi.nova.binding.video.sourcetime.PresentationTruth? = null
+            presentation: com.papi.nova.binding.video.sourcetime.PresentationTruth? = null,
+            /** What this device's decoder runs, from its latest sample; null when unknown. */
+            decodedDynamicRange: NovaDecodedDynamicRange? = null
         ): NovaHudUiState {
             // A live media feed and the independently polled host status age separately.
             val currentStatus = status.takeIf { hostFresh && it?.streamingActive == true }
@@ -268,7 +270,7 @@ data class NovaHudUiState(
                 outputGapCaption = if (presentRequests) "SUBMIT GAP" else "RENDER GAP",
                 liveTuningLine = liveTuningLine,
                 qualityChips = NovaHudQualityChips.from(currentStatus, displayModeHz.takeIf { mediaFresh },
-                    presentation.takeIf { mediaFresh })
+                    decoded = decodedDynamicRange.takeIf { mediaFresh }, presentation = presentation.takeIf { mediaFresh })
             )
         }
 

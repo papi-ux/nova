@@ -4,6 +4,8 @@ import com.papi.nova.shared.polaris.contract.PolarisV1
 import android.content.res.Resources
 import androidx.annotation.StringRes
 import com.papi.nova.R
+import com.papi.nova.api.PolarisHdrReadiness
+import com.papi.nova.api.launchHdrExpectation
 import org.json.JSONObject
 import java.util.Locale
 import kotlin.math.abs
@@ -82,6 +84,10 @@ data class NovaLaunchProfileSummary(
      * launch can say "Limited by" once for both (#10). Blank when [limitingLine] is.
      */
     val limitingReason: String = "",
+    /** The host's HDR prediction for this launch (#776); Unknown from a host that predates it. */
+    val hdrReadiness: PolarisHdrReadiness = PolarisHdrReadiness.Unknown,
+    /** That prediction as Play Setup's HDR fact says it, with this device's own request applied. */
+    val hdrLine: NovaHdrReadinessLine? = null,
 )
 
 internal fun buildNovaLaunchProfileSummary(
@@ -108,6 +114,7 @@ internal fun buildNovaLaunchProfileSummary(
     // it read "Profile / 120 FPS" and dropped Launch's preset (in-game smoke #18).
     if (optimization.optString(PolarisV1.Optimization.SOURCE, "") == NovaLaunchStreamOverride.UNVERIFIED_SOURCE) return null
     val pinnedFps = if (clientFpsPinned && clientAskedFps > 0.0) clientAskedFps else 0.0
+    val hdrExpectation = launchHdrExpectation(optimization)
     if (optimization.optString(PolarisV1.Optimization.SOURCE, "").equals("deterministic_preset_v1", ignoreCase = true)) {
         return buildDeterministicLaunchPresetSummary(text, optimization, pinnedFps, clientAskedFps, clientAskedHdr, clientCodecLabel)
     }
@@ -328,6 +335,8 @@ internal fun buildNovaLaunchProfileSummary(
         grantHoldReason = grantHoldReason,
         lastSessionLine = historyLines.lastSession,
         limitingReason = limitingReason,
+        hdrReadiness = hdrExpectation,
+        hdrLine = novaHdrReadinessLine(text, hdrExpectation, clientAskedHdr),
     )
 }
 
@@ -346,7 +355,8 @@ private fun buildDeterministicLaunchPresetSummary(
     val preset = normalized(resolved.optString("preset", optimization.optString(PolarisV1.Optimization.PRESET, "auto")))
     val presetLabel = resolved.optString("preset_label", "").takeIf { it.isNotBlank() }
         ?: ProfileName.Known(preferenceKind(preset)).say(text)
-    val resolvedFields = resolvedLaunchFields(text, fields, clientAskedHdr, clientCodecLabel)
+    val hdrExpectation = launchHdrExpectation(optimization)
+    val resolvedFields = resolvedLaunchFields(text, fields, clientAskedHdr, clientCodecLabel, hdrExpectation)
     val resolvedFps = resolvedFields.fps
     val effectiveFps = if (pinnedFps > 0.0) pinnedFps else resolvedFps
     val selectedParts = resolvedFields.parts
@@ -398,7 +408,9 @@ private fun buildDeterministicLaunchPresetSummary(
         grantHoldReason = "",
         resolvedTopologyLabel = resolvedTopologyLabel,
         profileLabel = presetLabel,
-        profileDescription = profileDescription
+        profileDescription = profileDescription,
+        hdrReadiness = hdrExpectation,
+        hdrLine = novaHdrReadinessLine(text, hdrExpectation, clientAskedHdr),
     )
 }
 
@@ -426,7 +438,8 @@ private fun buildSpaceLaunchSummary(
     val fields = optimization.optJSONObject("resolved_profile")
         ?.takeIf { it.optInt("policy_version", 0) == 1 }
         ?.optJSONObject("fields")
-    val resolved = fields?.let { resolvedLaunchFields(text, it, clientAskedHdr) }
+    val hdrExpectation = launchHdrExpectation(optimization)
+    val resolved = fields?.let { resolvedLaunchFields(text, it, clientAskedHdr, hdrExpectation = hdrExpectation) }
     val fps = resolved?.fps ?: 0.0
     val parts = resolved?.parts.orEmpty()
     val reasoning = optimization.optString("reasoning", "").trim()
@@ -452,6 +465,8 @@ private fun buildSpaceLaunchSummary(
         grantHoldReason = "",
         profileLabel = "",
         profileDescription = "",
+        hdrReadiness = hdrExpectation,
+        hdrLine = novaHdrReadinessLine(text, hdrExpectation, clientAskedHdr),
     )
 }
 
@@ -467,6 +482,8 @@ private fun resolvedLaunchFields(
     fields: JSONObject,
     clientAskedHdr: Boolean?,
     clientCodecLabel: String? = null,
+    /** The host's prediction for this launch, which says the HDR part when the host gives one. */
+    hdrExpectation: PolarisHdrReadiness = PolarisHdrReadiness.Unknown,
 ): ResolvedLaunchFields {
     fun detail(name: String): JSONObject? = fields.optJSONObject(name)
     fun value(name: String): Any? = detail(name)?.opt("value")?.takeUnless { it === JSONObject.NULL }
@@ -500,9 +517,14 @@ private fun resolvedLaunchFields(
     // covers a client that does not know its own setting.
     val hdrValue = value("hdr") as? Boolean
     val hdrReason = detail("hdr")?.optString("reason_code", "").orEmpty()
-    val hdrNotRequested = hdrValue == false &&
-        (clientAskedHdr == false || hdrReason == "requested_hdr_setting")
-    hdrValue?.let { hdr ->
+    val hdrNotRequested = (hdrValue == false &&
+        (clientAskedHdr == false || hdrReason == "requested_hdr_setting")) ||
+        (hdrExpectation as? PolarisHdrReadiness.Unavailable)?.reasonCode == "hdr_not_requested"
+    // A host that predicts HDR says what will happen, not only what it will ask for (#519): its
+    // resolved hdr read "HDR" for a Private Stream that can only send SDR.
+    val predicted = novaHdrPlanPart(text, hdrExpectation, clientAskedHdr)
+    if (predicted != null) selectedParts += predicted
+    hdrValue?.takeIf { predicted == null }?.let { hdr ->
         selectedParts += text.get(
             when {
                 hdr -> R.string.nova_launch_plan_hdr
