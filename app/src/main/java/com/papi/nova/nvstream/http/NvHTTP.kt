@@ -217,6 +217,19 @@ class NvHTTP @Throws(IOException::class) constructor(
         return openHttpConnectionToString(client, baseUrlHttp, "serverinfo")
     }
 
+    /**
+     * The paired host's serverinfo over HTTPS only. [getServerInfo] falls back to the unpaired HTTP
+     * answer, which can advertise other codecs, so a prediction of what a launch will negotiate must
+     * not read it (#528). Needs the pinned certificate and a known HTTPS port.
+     */
+    @Throws(IOException::class, XmlPullParserException::class)
+    fun getPairedServerInfo(): String {
+        if (serverCert == null || httpsPort <= 0) throw IOException("paired serverinfo needs the pinned certificate and HTTPS port")
+        val resp = openHttpConnectionToString(httpClientShortConnectTimeout, getHttpsUrl(false), "serverinfo")
+        getServerVersion(resp)
+        return resp
+    }
+
     @Throws(IOException::class, XmlPullParserException::class)
     fun getComputerDetails(serverInfo: String): ComputerDetails {
         val details = ComputerDetails()
