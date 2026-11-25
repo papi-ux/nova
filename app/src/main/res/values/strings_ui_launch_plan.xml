@@ -101,6 +101,7 @@
     <string name="nova_hdr_reason_display_not_hdr">The host display this mode captures is not in HDR.</string>
     <string name="nova_hdr_reason_hdr_metadata_missing">The host display is in HDR, but its HDR metadata is incomplete.</string>
     <string name="nova_hdr_reason_encoder_offers_no_hdr">The host\'s encoder offers no 10-bit stream for this codec.</string>
+    <string name="nova_hdr_reason_gamescope_build_not_hdr">This host\'s gamescope can\'t send HDR, so this mode streams SDR.</string>
     <string name="nova_hdr_reason_other">The host does not expect HDR for this launch.</string>
     <!-- The evidence behind the plan's notice. -->
     <string name="nova_launch_plan_last_stream">Last stream: %1$s/%2$s FPS.</string>

@@ -2617,6 +2617,15 @@
               "session_overridable",
               "value"
             ]
+          },
+          {
+            "file": "app/src/main/java/com/papi/nova/api/PolarisHdrReadiness.kt",
+            "function": "modeHdrHint",
+            "receiver": "mode",
+            "style": "kotlin_org_json",
+            "reads": [
+              "hdr_hint"
+            ]
           }
         ],
         "nova_deck": [
@@ -3021,6 +3030,15 @@
             "style": "kotlin_org_json",
             "reads": [
               "limiting_factor"
+            ]
+          },
+          {
+            "file": "app/src/main/java/com/papi/nova/api/PolarisHdrReadiness.kt",
+            "function": "launchHdrExpectation",
+            "receiver": "optimization",
+            "style": "kotlin_org_json",
+            "reads": [
+              "hdr_expectation"
             ]
           }
         ],
@@ -5074,6 +5092,7 @@
           "desktop_hdr_requires_kms",
           "display_not_hdr",
           "encoder_offers_no_hdr",
+          "gamescope_build_not_hdr",
           "hdr_metadata_missing",
           "hdr_not_requested",
           "headless_hdr_unavailable",
@@ -5117,7 +5136,22 @@
         "style": "assignments",
         "variable": "result"
       },
-      "generated": true
+      "generated": true,
+      "consumers": {
+        "nova_android": [
+          {
+            "file": "app/src/main/java/com/papi/nova/api/PolarisHdrReadiness.kt",
+            "function": "parseHdrReadiness",
+            "receiver": "readiness",
+            "style": "kotlin_org_json",
+            "reads": [
+              "message",
+              "reason_code",
+              "state"
+            ]
+          }
+        ]
+      }
     }
   },
   "known_drift": {
@@ -5201,7 +5235,8 @@
         "instead. display_planner sat here for the day it was served ahead of its consumer;",
         "papi-ux/nova#197 wired the adapter and the records moved back out, with the",
         "nova_reader entries above repointed at the functions that now read it.",
-        "steam_big_picture sat here until Nova 1.4.9's Play Setup read it, and moved back out."
+        "steam_big_picture sat here until Nova 1.4.9's Play Setup read it, and moved back out.",
+        "hdr_hint and hdr_expectation sat here from #776 until Nova #519 read them in Play Setup (nova#526), and moved back out."
       ],
       "game": [
         "emulator"
@@ -5217,12 +5252,10 @@
       "client_settings_mode_option": [
         "badge",
         "capture",
-        "hdr_hint",
         "runtime",
         "topology"
       ],
       "optimization": [
-        "hdr_expectation",
         "preferred_codec",
         "target_bitrate_kbps"
       ],
@@ -5240,6 +5273,10 @@
         "reason",
         "rule",
         "target_db"
+      ],
+      "hdr_expectation": [
+        "gamescope_source",
+        "gamescope_stamp"
       ]
     },
     "$detail": {
@@ -5303,6 +5340,9 @@
         "and session_overridable through a variable key list the source audit cannot see; only its literal reads are declared.",
         "The not_built advice reply and the non-Linux mode catalog are existing emitters, now declared. Live Tuning history",
         "and session_timing still have no Nova reader."
+      ],
+      "hdr_expectation": [
+        "gamescope_source and gamescope_stamp name the selected gamescope build on Gamescope Stream rows of the mode list, for Mission Control (#525). Nova reads state, reason_code and message, and shows the host message for a code it does not know."
       ]
     }
   }

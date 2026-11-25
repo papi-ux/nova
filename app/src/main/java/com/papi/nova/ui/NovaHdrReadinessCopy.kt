@@ -113,6 +113,7 @@ internal fun novaHdrReasonText(text: NovaLaunchProfileText, reasonCode: String, 
         "display_not_hdr" -> R.string.nova_hdr_reason_display_not_hdr
         "hdr_metadata_missing" -> R.string.nova_hdr_reason_hdr_metadata_missing
         "encoder_offers_no_hdr" -> R.string.nova_hdr_reason_encoder_offers_no_hdr
+        "gamescope_build_not_hdr" -> R.string.nova_hdr_reason_gamescope_build_not_hdr
         else -> null
     }
     return when {

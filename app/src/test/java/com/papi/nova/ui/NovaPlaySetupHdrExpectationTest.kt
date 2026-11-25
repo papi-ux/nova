@@ -72,11 +72,28 @@ class NovaPlaySetupHdrExpectationTest {
             "worker_media_contract", "mode_unavailable", "hdr_not_requested", "client_profile_hdr_disabled",
             "paired_device_hdr_unsupported", "codec_hdr_unsupported", "headless_hdr_unavailable",
             "desktop_hdr_requires_kms", "kms_permission_missing", "display_not_hdr", "hdr_metadata_missing",
-            "encoder_offers_no_hdr",
+            "encoder_offers_no_hdr", "gamescope_build_not_hdr",
         )
         val sentences = codes.map { novaHdrReasonText(text, it, "HOST") }
         assertTrue(sentences.toString(), sentences.none { it == "HOST" || it.isBlank() })
         assertEquals(codes.size, sentences.distinct().size)
+    }
+
+    @Test
+    fun everyReasonCodeInTheVendoredContractIsCovered() {
+        // A code Polaris adds is vendored before it is shown in Nova's words (#813 added
+        // gamescope_build_not_hdr); the list above has to grow with the contract.
+        val schema = JSONObject(java.io.File("../shared/polaris/contract/polaris-v1-contract.json").readText())
+        val codes = schema.getJSONObject("objects").getJSONObject("hdr_expectation").getJSONObject("enums")
+            .getJSONArray("reason_code").let { array -> (0 until array.length()).map { array.getString(it) } }
+        assertEquals(13, codes.size)
+        for (code in codes) {
+            assertTrue(code, novaHdrReasonText(text, code, "HOST") != "HOST")
+        }
+        assertEquals(
+            "This host's gamescope can't send HDR, so this mode streams SDR.",
+            novaHdrReasonText(text, "gamescope_build_not_hdr", "x"),
+        )
     }
 
     @Test
