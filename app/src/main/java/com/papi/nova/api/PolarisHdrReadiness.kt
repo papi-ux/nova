@@ -1,5 +1,6 @@
 package com.papi.nova.api
 
+import com.papi.nova.shared.polaris.contract.PolarisV1
 import org.json.JSONObject
 
 /**
@@ -28,13 +29,13 @@ sealed interface PolarisHdrReadiness {
 /** One readiness object, `hdr_hint` or `hdr_expectation`, which Polaris writes with one serializer. */
 internal fun parseHdrReadiness(readiness: JSONObject?): PolarisHdrReadiness {
     if (readiness == null) return PolarisHdrReadiness.Unknown
-    return when ((readiness.opt("state") as? String)?.trim()) {
+    return when ((readiness.opt(PolarisV1.HdrExpectation.STATE) as? String)?.trim()) {
         "expected" -> PolarisHdrReadiness.Expected
         "checked_at_launch" -> PolarisHdrReadiness.CheckedAtLaunch
         "unavailable" -> PolarisHdrReadiness.Unavailable(
-            reasonCode = (readiness.opt("reason_code") as? String)?.trim().orEmpty().take(96),
+            reasonCode = (readiness.opt(PolarisV1.HdrExpectation.REASON_CODE) as? String)?.trim().orEmpty().take(96),
             // One sentence for a code this client does not know, shown as it came, on one line.
-            message = (readiness.opt("message") as? String).orEmpty()
+            message = (readiness.opt(PolarisV1.HdrExpectation.MESSAGE) as? String).orEmpty()
                 .replace(Regex("[\\r\\n\\t]+"), " ")
                 .trim()
                 .take(320),
@@ -45,11 +46,11 @@ internal fun parseHdrReadiness(readiness: JSONObject?): PolarisHdrReadiness {
 
 /** What the `/optimize` answer predicts for this launch. */
 internal fun launchHdrExpectation(optimization: JSONObject?): PolarisHdrReadiness =
-    parseHdrReadiness(optimization?.optJSONObject("hdr_expectation"))
+    parseHdrReadiness(optimization?.optJSONObject(PolarisV1.Optimization.HDR_EXPECTATION))
 
 /** What a mode row predicts for that mode as the host is set up, for any device or game. */
 internal fun modeHdrHint(mode: JSONObject): PolarisHdrReadiness =
-    parseHdrReadiness(mode.optJSONObject("hdr_hint"))
+    parseHdrReadiness(mode.optJSONObject(PolarisV1.ClientSettingsModeOption.HDR_HINT))
 
 /**
  * The `codec` an `/optimize` question names for [format], the codec this device's own setting or

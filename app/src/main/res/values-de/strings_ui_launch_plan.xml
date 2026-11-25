@@ -84,6 +84,7 @@
     <string name="nova_hdr_reason_display_not_hdr">Der Host-Bildschirm, den dieser Modus aufnimmt, ist nicht in HDR.</string>
     <string name="nova_hdr_reason_hdr_metadata_missing">Der Host-Bildschirm ist in HDR, aber seine HDR-Metadaten sind unvollständig.</string>
     <string name="nova_hdr_reason_encoder_offers_no_hdr">Der Encoder des Hosts bietet für diesen Codec keinen 10-Bit-Stream an.</string>
+    <string name="nova_hdr_reason_gamescope_build_not_hdr">Das gamescope dieses Hosts kann kein HDR senden, daher streamt dieser Modus in SDR.</string>
     <string name="nova_hdr_reason_other">Der Host erwartet für diesen Start kein HDR.</string>
     <string name="nova_launch_plan_last_stream">Letzter Stream: %1$s/%2$s FPS.</string>
     <string name="nova_launch_plan_one_percent_low">1%% Tiefstwert: %1$s FPS.</string>

@@ -934,7 +934,16 @@ class MediaCodecHelper {
         }
 
         @JvmStatic
-        fun findProbableSafeDecoder(mimeType: String, requiredProfile: Int): MediaCodecInfo? {
+        fun findProbableSafeDecoder(mimeType: String, requiredProfile: Int): MediaCodecInfo? =
+            findProbableSafeDecoder(mimeType, requiredProfile, preferStabilityDecoders)
+
+        /**
+         * [findProbableSafeDecoder] as it will choose once [setPreferStabilityDecoders] is
+         * [preferStability], without setting the process-wide preference: Play Setup asks which decoder
+         * a launch will use before that launch sets it (#528).
+         */
+        @JvmStatic
+        fun findProbableSafeDecoder(mimeType: String, requiredProfile: Int, preferStability: Boolean): MediaCodecInfo? {
             // First look for a preferred decoder by name
             val info = findPreferredDecoder()
             if (info != null) {
@@ -944,7 +953,7 @@ class MediaCodecHelper {
             // Now look for decoders we know are safe
             return try {
                 // If this function completes, it will determine if the decoder is safe
-                findKnownSafeDecoder(mimeType, requiredProfile)
+                findKnownSafeDecoder(mimeType, requiredProfile, preferStability)
             } catch (_: Exception) {
                 // Some buggy devices seem to throw exceptions
                 // from getCapabilitiesForType() so we'll just assume
@@ -957,7 +966,7 @@ class MediaCodecHelper {
         // since some bad decoders can throw IllegalArgumentExceptions unexpectedly
         // and we want to be sure all callers are handling this possibility
         @Throws(Exception::class)
-        private fun findKnownSafeDecoder(mimeType: String, requiredProfile: Int): MediaCodecInfo? {
+        private fun findKnownSafeDecoder(mimeType: String, requiredProfile: Int, preferStability: Boolean): MediaCodecInfo? {
             // Some devices (Exynos devces, at least) have two sets of decoders.
             // The first set of decoders are C2 which do not support FEATURE_LowLatency,
             // but the second set of OMX decoders do support FEATURE_LowLatency. We want
@@ -995,7 +1004,7 @@ class MediaCodecHelper {
                             val caps = codecInfo.getCapabilitiesForType(mime)
                             val decoderName = codecInfo.name
 
-                            if (preferStabilityDecoders &&
+                            if (preferStability &&
                                 i == 0 &&
                                 decoderName.lowercase(Locale.US).contains("low_latency")
                             ) {

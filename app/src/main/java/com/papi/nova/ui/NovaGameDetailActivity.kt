@@ -876,6 +876,57 @@ class NovaGameDetailActivity : NovaActivity() {
     private fun canPublishArtworkMutationUi(): Boolean =
         canPublishArtworkMutationUiForState(lifecycle.currentState)
 
+    /**
+     * The `codec` a preflight names for the host's HDR prediction: the player's own choice, or
+     * under Auto the codec the launch will negotiate when that is certain for this device and host
+     * (#528), else none. It reads the decoder list and the paired serverinfo, so it runs on the IO
+     * worker, and only when Auto, HDR and the rest leave the question open.
+     */
+    private fun launchHdrQueryCodec(
+        codec: PreferenceConfiguration.FormatOption?,
+        hdrRequested: Boolean,
+        encoderBackend: String,
+        profilePreference: String,
+        spaceLaunch: Boolean,
+    ): String {
+        com.papi.nova.api.hdrQueryCodec(codec).takeIf { it.isNotEmpty() }?.let { return it }
+        if (codec != PreferenceConfiguration.FormatOption.AUTO || !hdrRequested || spaceLaunch ||
+            encoderBackend.isNotBlank()
+        ) {
+            return ""
+        }
+        val device = com.papi.nova.binding.video.NovaAutoHdrCodec.deviceOffer(
+            this,
+            preferStability = profilePreference.equals("stability", ignoreCase = true),
+        )
+        val host = if (device?.hevcMain10Hdr10 == true) pairedHostCodecModeSupport() else null
+        val predicted = com.papi.nova.binding.video.NovaAutoHdrCodec.predict(
+            codec, hdrRequested, android.os.Build.VERSION.SDK_INT, spaceLaunch, encoderBackend.isNotBlank(), device, host,
+        )
+        LimeLog.info(
+            "Nova: Auto HDR codec prediction '" + predicted + "' (HEVC decoder " + device?.hevcDecoder +
+                ", Main10 HDR10 " + device?.hevcMain10Hdr10 + ", host codec modes " +
+                (host?.let { "0x" + java.lang.Long.toHexString(it) } ?: "unread") + ")",
+        )
+        return predicted
+    }
+
+    /** The paired host's ServerCodecModeSupport from its HTTPS serverinfo; null when it cannot be read (#528). */
+    private fun pairedHostCodecModeSupport(): Long? = runCatching {
+        val cert = PolarisApiClient.decodeCertificate(intent.getByteArrayExtra(EXTRA_SERVER_CERT)) ?: return null
+        val http = com.papi.nova.nvstream.http.NvHTTP(
+            com.papi.nova.nvstream.http.ComputerDetails.AddressTuple(
+                intent.getStringExtra(EXTRA_HOST).orEmpty(),
+                com.papi.nova.nvstream.http.NvHTTP.DEFAULT_HTTP_PORT,
+            ),
+            intent.getIntExtra(EXTRA_HTTPS_PORT, DEFAULT_HTTPS_PORT),
+            com.papi.nova.computers.IdentityManager(this).getUniqueId(),
+            cert,
+            com.papi.nova.binding.PlatformBinding.getCryptoProvider(this),
+        )
+        http.getServerCodecModeSupport(http.getPairedServerInfo())
+    }.getOrNull()
+
     private fun setUpDetail(game: PolarisGame, apiClient: PolarisApiClient) {
         val deviceName = DeviceUtils.getModel()
 
@@ -1418,8 +1469,16 @@ class NovaGameDetailActivity : NovaActivity() {
                             ),
                             encoderBackend = optimizationEncoder,
                             // The codec this launch decodes, so the host can say whether HDR is
-                            // expected for it (#519). Auto names none and is never expected.
-                            codec = com.papi.nova.api.hdrQueryCodec(optimizationCodec),
+                            // expected for it (#519): the player's choice, or under Auto the one
+                            // the launch will negotiate when that is certain (#528).
+                            codec = launchHdrQueryCodec(
+                                optimizationCodec,
+                                launchPrefs.enableHdr,
+                                optimizationEncoder,
+                                preference,
+                                spaceLaunch = spaceGame != null ||
+                                    com.papi.nova.manager.WorkerLaunchContract.isProfileApp(currentGame.id),
+                            ),
                         )
                     }
                     observedCapabilities = observedCapabilities ?: withContext(Dispatchers.IO) { apiClient.getLaunchCapabilities() }

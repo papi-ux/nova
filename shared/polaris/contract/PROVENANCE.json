@@ -1,10 +1,10 @@
 {
   "upstream_repository": "papi-ux/polaris",
-  "upstream_commit": "273f5754229b5ffba84b3e176ebf2ab51790fd12",
+  "upstream_commit": "c933f997a17c1616fba5188239632d2cf2525b62",
   "upstream_schema": "docs/nova-contract.json",
-  "schema_sha256": "52b5c562dcc1d1084d9a393b9727a1e008f8feeec8182a377de206b5668f08e5",
+  "schema_sha256": "a2075563dca7815ce80b590202a4d022c1e4171c6dd55a9c63244c58f74fb049",
   "upstream_generator": "scripts/generate-polaris-contract.py",
   "generator_sha256": "58ccdbdf8f9e8fd1f45c379345f311d0693a9114edabab76d5d99adb7054013e",
   "nova_driver": "tools/generate-nova-polaris-contract.py",
-  "scope": "Android reads the host HDR prediction: each mode row hdr_hint and the /optimize hdr_expectation (Polaris #776, Nova #519)."
+  "scope": "Android reads the host HDR prediction (Polaris #776, Nova #519), now including the reason code gamescope_build_not_hdr (Polaris #813, Nova #528)."
 }
