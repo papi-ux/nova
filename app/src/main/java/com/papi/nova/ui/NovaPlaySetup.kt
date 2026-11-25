@@ -1285,6 +1285,8 @@ internal fun novaPlaySetupPlan(
     profileKey: String,
     grantedFormat: String,
     hostFacts: List<NovaPlaySetupFact> = emptyList(),
+    /** The HDR fact's key; blank leaves the fact out. */
+    hdrKey: String = "",
 ): NovaPlaySetupPlan {
     val facts = mutableListOf<NovaPlaySetupFact>()
     if (summary != null) {
@@ -1340,6 +1342,21 @@ internal fun novaPlaySetupPlan(
 
         summary.freshnessLine.takeIf { it.isNotBlank() && summary.profileLabel.isBlank() }?.let {
             facts += NovaPlaySetupFact(key = profileKey, value = it)
+        }
+
+        // What the host expects of HDR for this launch, before it starts (#519): expected,
+        // not available and why, checked at launch, or unknown from a host that does not say.
+        summary.hdrLine?.takeIf { hdrKey.isNotBlank() }?.let {
+            facts += NovaPlaySetupFact(
+                key = hdrKey,
+                value = it.value,
+                detail = it.detail,
+                tone = when (it.tone) {
+                    NovaHdrReadinessTone.GOOD -> NovaPlaySetupTone.GOOD
+                    NovaHdrReadinessTone.WARN -> NovaPlaySetupTone.WARN
+                    NovaHdrReadinessTone.PLAIN -> NovaPlaySetupTone.PLAIN
+                },
+            )
         }
     }
     // The host's answer sits beside the game's, because the per-game choice outranks it and a

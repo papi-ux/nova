@@ -36,6 +36,11 @@ internal data class NovaPlaySetupModeChoice(
     val aiRecommended: Boolean = false,
     /** Nova's own recommendation, which leads its note with "Recommended" in accent. */
     val recommended: Boolean = false,
+    /**
+     * What the host expects of HDR in this mode, as one sentence, while the mode has focus on
+     * Where It Runs (#519). Blank when the host predicts nothing or this device does not ask.
+     */
+    val hdrLine: String = "",
 )
 
 internal data class NovaPlaySetupModeBand(
@@ -125,6 +130,8 @@ internal fun buildGameModePickerState(
     plainModeDetails: Map<String, String> = emptyMap(),
     /** The modes Nova recommends: the private one, which leaves the host's desktop alone. */
     recommendedModes: Set<String> = setOf(PolarisClientSettings.MODE_HEADLESS_STREAM),
+    /** One mode's HDR hint in words; blank for none. */
+    hdrLine: (com.papi.nova.api.PolarisHdrReadiness) -> String = { "" },
 ): NovaPlaySetupModePickerState {
     val allowed = allowedModes.map { PolarisGame.normalizeLaunchMode(it) }.toSet()
     return NovaPlaySetupModePickerState(
@@ -162,6 +169,7 @@ internal fun buildGameModePickerState(
                     aiRecommended = mode.available && !hostDefaultOnly &&
                         aiRecommendedMode.isNotBlank() && mode.mode == aiRecommendedMode,
                     recommended = mode.available && !hostDefaultOnly && normalizedMode in recommendedModes,
+                    hdrLine = hdrLine(mode.hdrHint),
                 )
             },
     )

@@ -329,7 +329,8 @@ internal fun NovaPageScope.NovaPlayInPage(
     }
     val preview = focusedKey?.let { key ->
         state?.choices?.firstOrNull { it.id == key && !it.current && it.enabled }
-            ?.let { NovaPlayInPreview(it.label, it.detail) }
+            // The mode's note, then what the host expects of HDR in it (#519).
+            ?.let { NovaPlayInPreview(it.label, listOf(it.detail, it.hdrLine).filter(String::isNotBlank).joinToString(" ")) }
             ?: places?.options?.firstOrNull { "place:${it.label}" == key && !it.current && it.enabled }
                 ?.let { NovaPlayInPreview(it.label, it.consequence) }
             ?: modes.firstOrNull { "mode:${it.label}" == key && !it.current && it.enabled }

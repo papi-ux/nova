@@ -1,10 +1,10 @@
 {
   "upstream_repository": "papi-ux/polaris",
-  "upstream_commit": "db4369cf06a4e914ba840364517e5b75475ca2b3",
+  "upstream_commit": "273f5754229b5ffba84b3e176ebf2ab51790fd12",
   "upstream_schema": "docs/nova-contract.json",
-  "schema_sha256": "675803ef2c6c212c1211c85ea64f9ff9fb2611394e47d870489c0314702d9078",
+  "schema_sha256": "52b5c562dcc1d1084d9a393b9727a1e008f8feeec8182a377de206b5668f08e5",
   "upstream_generator": "scripts/generate-polaris-contract.py",
   "generator_sha256": "58ccdbdf8f9e8fd1f45c379345f311d0693a9114edabab76d5d99adb7054013e",
   "nova_driver": "tools/generate-nova-polaris-contract.py",
-  "scope": "Deck reads the existing Steam Big Picture identity for utility artwork in the ordinary and Space game views (Nova #512)."
+  "scope": "Android reads the host HDR prediction: each mode row hdr_hint and the /optimize hdr_expectation (Polaris #776, Nova #519)."
 }

@@ -27,7 +27,9 @@ data class NovaPolarisModeUiState(
     /** Host-supplied explanation for an unavailable mode; blank when available. */
     val unavailableReason: String = "",
     /** Whether the host will accept this mode as a per-session override. */
-    val sessionOverridable: Boolean = true
+    val sessionOverridable: Boolean = true,
+    /** The host's HDR prediction for this mode as it is set up (#776); Unknown from older hosts. */
+    val hdrHint: com.papi.nova.api.PolarisHdrReadiness = com.papi.nova.api.PolarisHdrReadiness.Unknown,
 )
 
 data class NovaPolarisSyncUiState(
@@ -186,6 +188,7 @@ object NovaPolarisSyncUiStateMapper {
                     group = option?.group.orEmpty(),
                     unavailableReason = option?.unavailableReason.orEmpty(),
                     restartRequired = option?.restartRequired ?: true,
+                    hdrHint = option?.hdrHint ?: com.papi.nova.api.PolarisHdrReadiness.Unknown,
                     statusLabel = when {
                         desiredSelected && relaunchRequired && !effectiveSelected -> savedAfterRelaunchLabel
                         desiredSelected -> selectedLabel

@@ -23,6 +23,16 @@ data class PerfOverlaySample(
     /** Independent native population; never uses the legacy Java frame counters above. */
     val frameSubmission: com.papi.nova.nvstream.jni.NativeFrameSubmissionSnapshot? = null,
     val frameSubmissionProducer: com.papi.nova.nvstream.FrameSubmissionProducer? = null,
+    /**
+     * The MoonBridge video format this decoder is running, as the session negotiated it: what
+     * arrives here, so its 10-bit mask is the stream's measured bit depth (#519). 0 when unknown.
+     */
+    val videoFormat: Int = 0,
+    /**
+     * Whether the host's HDR mode is on for this decoder, from the stream's own HDR signal. Null
+     * where the renderer has no such signal and its format alone decides, as PyroWave's does.
+     */
+    val hdrModeEnabled: Boolean? = null,
 ) {
     /** The legacy rendered fields count accepted present requests for Android PyroWave. */
     val frameOutputSource: String

@@ -1371,6 +1371,7 @@ class NovaGameDetailActivity : NovaActivity() {
                     }
                     val optimizationMode = uiState.playMode
                     val optimizationEncoder = selectedEncoderBackend()
+                    val optimizationCodec = effectiveCodec()
                     if (networkRulesApply()) {
                         // Fresh host evidence for the rule this launch would apply. If it changes
                         // the effective profile, revalidating retires this preflight for one made
@@ -1416,6 +1417,9 @@ class NovaGameDetailActivity : NovaActivity() {
                                 ServerHelper.getActiveDisplay(this@NovaGameDetailActivity, launchPrefs)
                             ),
                             encoderBackend = optimizationEncoder,
+                            // The codec this launch decodes, so the host can say whether HDR is
+                            // expected for it (#519). Auto names none and is never expected.
+                            codec = com.papi.nova.api.hdrQueryCodec(optimizationCodec),
                         )
                     }
                     observedCapabilities = observedCapabilities ?: withContext(Dispatchers.IO) { apiClient.getLaunchCapabilities() }
@@ -2629,6 +2633,10 @@ class NovaGameDetailActivity : NovaActivity() {
                     },
                     hostDefaultOnlyDetail = getString(R.string.nova_play_setup_mode_host_default_only),
                     plainModeDetails = playSetupModeDetails(),
+                    // A hint assumes an HDR request, so it is said only when this device makes one.
+                    hdrLine = { hint ->
+                        if (launchPlanPreferences().enableHdr) novaModeHdrLine(NovaLaunchProfileText(resources), hint) else ""
+                    },
                 )
             },
             onPick = { mode -> pickPlayMode(mode) },

@@ -71,7 +71,12 @@ data class PolarisClientSettings(
          * which is why this is separate from [available]. Defaults true so hosts that
          * predate the field keep today's behaviour.
          */
-        val sessionOverridable: Boolean = true
+        val sessionOverridable: Boolean = true,
+        /**
+         * The host's HDR prediction for this mode as it is set up, assuming an HDR request with
+         * HEVC or AV1 (#776). [PolarisHdrReadiness.Unknown] on hosts that predate it.
+         */
+        val hdrHint: PolarisHdrReadiness = PolarisHdrReadiness.Unknown,
     )
 
     /** A backend this Polaris build accepts for one launch, pending its live GPU probe. */

@@ -723,7 +723,12 @@ class PolarisApiClient @JvmOverloads constructor(
             bitrateLocked: Boolean = false,
             hdr: Boolean? = null,
             clientMaxFps: Float = 0f,
-            encoderBackend: String = ""
+            encoderBackend: String = "",
+            /**
+             * The codec this launch will decode, for the host's HDR prediction only (#776): hevc,
+             * av1, h264 or pyrowave. Blank under Auto, which the host negotiates at launch.
+             */
+            codec: String = ""
         ): String {
             val preferenceParam = preference
                 .takeIf { it.isNotBlank() }
@@ -757,6 +762,11 @@ class PolarisApiClient @JvmOverloads constructor(
             val encoderParam = PolarisClientSettings.normalizeEncoderBackend(encoderBackend)
                 ?.let { "&encoder=${java.net.URLEncoder.encode(it, "UTF-8")}" }
                 ?: ""
+            // Only a codec Polaris names; anything else would be read there as Auto anyway.
+            val codecParam = codec.trim().lowercase(java.util.Locale.US)
+                .takeIf { it in setOf("hevc", "av1", "h264", "pyrowave") }
+                ?.let { "&codec=$it" }
+                ?: ""
             return "/optimize?device=${java.net.URLEncoder.encode(device, "UTF-8")}" +
                 "&game=${java.net.URLEncoder.encode(game, "UTF-8")}" +
                 preferenceParam +
@@ -770,7 +780,8 @@ class PolarisApiClient @JvmOverloads constructor(
                 bitrateLockParam +
                 hdrParam +
                 clientMaxFpsParam +
-                encoderParam
+                encoderParam +
+                codecParam
         }
 
         private fun parseStringArray(array: org.json.JSONArray?): List<String> {
@@ -859,7 +870,8 @@ class PolarisApiClient @JvmOverloads constructor(
                         reason = mode.optString(PolarisV1.ClientSettingsModeOption.REASON, ""),
                         group = mode.optString(PolarisV1.ClientSettingsModeOption.GROUP, ""),
                         unavailableReason = mode.optString(PolarisV1.ClientSettingsModeOption.UNAVAILABLE_REASON, ""),
-                        sessionOverridable = mode.optBoolean(PolarisV1.ClientSettingsModeOption.SESSION_OVERRIDABLE, true)
+                        sessionOverridable = mode.optBoolean(PolarisV1.ClientSettingsModeOption.SESSION_OVERRIDABLE, true),
+                        hdrHint = modeHdrHint(mode),
                     )
                 }
             }
@@ -3832,7 +3844,8 @@ class PolarisApiClient @JvmOverloads constructor(
         clientMaxFps: Float = 0f,
         launchBounded: Boolean = false,
         encoderBackend: String = "",
-        manualBitrateMaximumKbps: Int? = null
+        manualBitrateMaximumKbps: Int? = null,
+        codec: String = ""
     ): org.json.JSONObject? {
         return try {
             // This API object belongs to one paired host. Shortcut and game-page preflights
@@ -3857,7 +3870,8 @@ class PolarisApiClient @JvmOverloads constructor(
                 bitrateLocked = bitrateLocked,
                 hdr = hdr,
                 clientMaxFps = clientMaxFps,
-                encoderBackend = encoderBackend
+                encoderBackend = encoderBackend,
+                codec = codec
             )}"
             val request = Request.Builder().url(url).get().build()
             LimeLog.info("Nova: Optimization query start for $url")

@@ -2505,13 +2505,15 @@
         "available - stream_display_policy::selection_valid is the shared truth.",
         "group/unavailable_reason and the runtime/capture/topology vocabulary",
         "ship ahead of their Nova consumer - see known_drift.",
-        "The non-Linux catalog has no session_overridable, so it is optional."
+        "The non-Linux catalog has no session_overridable, so it is optional.",
+        "hdr_hint is a pre-launch HDR prediction. See docs/hdr-readiness.md. An absent field on older hosts means unknown."
       ],
       "fields": [
         "available",
         "badge",
         "capture",
         "group",
+        "hdr_hint",
         "label",
         "reason",
         "restart_required",
@@ -2543,6 +2545,7 @@
             "badge",
             "capture",
             "group",
+            "hdr_hint",
             "label",
             "reason",
             "restart_required",
@@ -2555,6 +2558,7 @@
       ],
       "generated": true,
       "optional": [
+        "hdr_hint",
         "session_overridable"
       ],
       "required_present": [
@@ -2575,6 +2579,7 @@
         "badge": "string",
         "capture": "string",
         "group": "string",
+        "hdr_hint": "object",
         "label": "string",
         "reason": "string",
         "restart_required": "boolean",
@@ -2728,7 +2733,8 @@
         "append_deterministic_optimization_json emits the selected preset, the",
         "authoritative nested field provenance, and temporary flat compatibility",
         "values. History, recovery records, and AI output cannot define these",
-        "settings. ai_explanation is typed informational output only."
+        "settings. ai_explanation is typed informational output only.",
+        "hdr_expectation is a pre-launch HDR prediction. See docs/hdr-readiness.md. An absent field on older hosts means unknown."
       ],
       "fields": [
         "ai_explanation",
@@ -2742,6 +2748,7 @@
         "encoder_options",
         "encoder_resolution",
         "hdr",
+        "hdr_expectation",
         "limiting_factor",
         "nvenc_tune",
         "preferred_codec",
@@ -2796,6 +2803,7 @@
         "encoder_options": "array<object>",
         "encoder_resolution": "object",
         "hdr": "boolean",
+        "hdr_expectation": "object",
         "limiting_factor": "string",
         "nvenc_tune": "string",
         "preferred_codec": "string",
@@ -2816,6 +2824,7 @@
         "color_range",
         "display_mode",
         "hdr",
+        "hdr_expectation",
         "nvenc_tune",
         "preferred_codec",
         "target_bitrate_kbps"
@@ -5048,6 +5057,67 @@
           ]
         }
       }
+    },
+    "hdr_expectation": {
+      "$comment": [
+        "Shared shape of modes[].hdr_hint and /optimize hdr_expectation (#776), from one",
+        "policy and one serializer in src/hdr_readiness.cpp. reason_code and message",
+        "accompany unavailable only; message is one host sentence for clients that do",
+        "not know the code. Only Gamescope Stream rows of the mode list name the",
+        "selected build. A missing object or an unfamiliar state means unknown.",
+        "docs/hdr-readiness.md defines each state and reason code."
+      ],
+      "enums": {
+        "reason_code": [
+          "client_profile_hdr_disabled",
+          "codec_hdr_unsupported",
+          "desktop_hdr_requires_kms",
+          "display_not_hdr",
+          "encoder_offers_no_hdr",
+          "hdr_metadata_missing",
+          "hdr_not_requested",
+          "headless_hdr_unavailable",
+          "kms_permission_missing",
+          "mode_unavailable",
+          "paired_device_hdr_unsupported",
+          "worker_media_contract"
+        ],
+        "state": [
+          "checked_at_launch",
+          "expected",
+          "unavailable"
+        ]
+      },
+      "fields": [
+        "gamescope_source",
+        "gamescope_stamp",
+        "message",
+        "reason_code",
+        "state"
+      ],
+      "required_present": [
+        "state"
+      ],
+      "optional": [
+        "gamescope_source",
+        "gamescope_stamp",
+        "message",
+        "reason_code"
+      ],
+      "types": {
+        "gamescope_source": "string",
+        "gamescope_stamp": "string",
+        "message": "string",
+        "reason_code": "string",
+        "state": "string"
+      },
+      "polaris_emitter": {
+        "file": "src/hdr_readiness.cpp",
+        "function": "expectation_json",
+        "style": "assignments",
+        "variable": "result"
+      },
+      "generated": true
     }
   },
   "known_drift": {
@@ -5147,10 +5217,12 @@
       "client_settings_mode_option": [
         "badge",
         "capture",
+        "hdr_hint",
         "runtime",
         "topology"
       ],
       "optimization": [
+        "hdr_expectation",
         "preferred_codec",
         "target_bitrate_kbps"
       ],

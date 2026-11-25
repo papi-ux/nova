@@ -266,6 +266,10 @@ class MediaCodecDecoderRenderer(
     private var submittedCsd = false
     private var currentHdrMetadata: ByteArray? = null
 
+    /** The host's last HDR mode signal, for the HUD's account of what ran (#519). */
+    @Volatile
+    private var hdrModeEnabled = false
+
     private var nextInputBufferIndex = -1
     private var nextInputBuffer: ByteBuffer? = null
 
@@ -2215,6 +2219,7 @@ class MediaCodecDecoderRenderer(
     }
 
     override fun setHdrMode(enabled: Boolean, hdrMetadata: ByteArray?) {
+        hdrModeEnabled = enabled
         // This path only ever writes an 8-bit SDR buffer (#352).
         if (enabled && upscalers.active != null) {
             fallBackToDirect(MediaCodecUpscalerPolicy.Fallback.HDR_MODE)
@@ -2394,6 +2399,8 @@ class MediaCodecDecoderRenderer(
                 receivedVideoPayloadKbps = videoPayloadRate.sample(readVideoPayloadSnapshot()),
                 frameSubmission = readFrameSubmissionSnapshot(frameSubmissionEpoch),
                 frameSubmissionProducer = frameSubmissionProducer,
+                videoFormat = videoFormat,
+                hdrModeEnabled = hdrModeEnabled,
             )
             perfListener.onPerfSample(perfSample)
             lastFrameWindow = FrameWindow(fps.renderedFps.toDouble(), lastTwo.intentionalFrameDrops, lastTwo.totalFrames)

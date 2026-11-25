@@ -154,11 +154,9 @@ internal fun commandCenterStream(
             context.getString(R.string.nova_cc_received_fps, String.format(java.util.Locale.getDefault(), "%.0f", it))
         } ?: unavailable
         listOf(resolution, fps, fresh.codec.takeIf { it.isNotBlank() } ?: unavailable,
-            when {
-                status?.health?.hdrEffectiveMode.equals("hdr10", true) && status?.isHdrDowngraded == false -> "HDR10"
-                status?.health?.hdrEffectiveMode?.lowercase() in setOf("sdr_8bit", "sdr_10bit") -> "SDR"
-                else -> context.getString(R.string.nova_cc_hdr_unavailable)
-            }).joinToString(" · ")
+            // What ran and its measured bit depth, as the HUD's chip says it (#519).
+            NovaHudQualityChips.dynamicRange(status, NovaDecodedDynamicRange.of(fresh), hostMustOwn = false)?.label
+                ?: context.getString(R.string.nova_cc_hdr_unavailable)).joinToString(" · ")
     }
     val live = status?.liveTuning?.takeIf { active && status.streamingActive &&
         it.appSessionId == status.appSessionId && it.sessionGeneration == status.sessionGeneration }

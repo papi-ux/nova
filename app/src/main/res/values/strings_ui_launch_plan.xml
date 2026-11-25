@@ -73,6 +73,35 @@
     <string name="nova_launch_plan_sdr_host_off">SDR (host turned HDR off)</string>
     <string name="nova_launch_plan_sdr_host_encoder">SDR (host encoder)</string>
     <string name="nova_launch_plan_sdr">SDR</string>
+    <!-- The plan line's HDR part when the host predicts it (#519). -->
+    <string name="nova_launch_plan_hdr_checked_at_launch">HDR checked at launch</string>
+    <string name="nova_launch_plan_sdr_hdr_unavailable">SDR (HDR unavailable)</string>
+    <!-- Play Setup's HDR fact: the host's prediction for this launch, and what it means (#519). -->
+    <string name="nova_hdr_readiness_expected">Expected</string>
+    <string name="nova_hdr_readiness_expected_detail">The host expects this launch to stream HDR10. The stream checks again when it starts, with this device\'s screen and decoder, and the HUD shows what ran.</string>
+    <string name="nova_hdr_readiness_checked_at_launch">Checked at launch</string>
+    <string name="nova_hdr_readiness_checked_at_launch_detail">The host can tell only once the stream starts. The HUD shows whether it ran in HDR.</string>
+    <string name="nova_hdr_readiness_unavailable">Not available</string>
+    <string name="nova_hdr_readiness_not_requested">Not requested</string>
+    <string name="nova_hdr_readiness_unknown">Unknown</string>
+    <string name="nova_hdr_readiness_unknown_detail">This host does not say before launch whether HDR will work. The HUD shows what ran.</string>
+    <!-- One mode's hint on Where It Runs, after the mode's own note (#519). -->
+    <string name="nova_hdr_mode_expected">HDR expected in this mode.</string>
+    <string name="nova_hdr_mode_checked_at_launch">HDR is checked at launch in this mode.</string>
+    <string name="nova_hdr_mode_unavailable">No HDR in this mode. %1$s</string>
+    <!-- Why the host does not expect HDR, one sentence per reason code it sends (#776). -->
+    <string name="nova_hdr_reason_worker_media_contract">Spaces stream H.264 in SDR.</string>
+    <string name="nova_hdr_reason_mode_unavailable">This display mode is not available on the host right now.</string>
+    <string name="nova_hdr_reason_client_profile_hdr_disabled">The host\'s client profile for this device turns HDR off.</string>
+    <string name="nova_hdr_reason_paired_device_hdr_unsupported">The host\'s record for this device says its screen has no HDR.</string>
+    <string name="nova_hdr_reason_codec_hdr_unsupported">H.264 carries no HDR. Choose HEVC or AV1 in Video Codec.</string>
+    <string name="nova_hdr_reason_headless_hdr_unavailable">Private Stream captures a host screen that reports no HDR.</string>
+    <string name="nova_hdr_reason_desktop_hdr_requires_kms">Mirror Desktop shows the desktop\'s HDR only with KMS capture, and the host captures it another way.</string>
+    <string name="nova_hdr_reason_kms_permission_missing">Mirror Desktop needs KMS capture, and Polaris started without the permission it needs.</string>
+    <string name="nova_hdr_reason_display_not_hdr">The host display this mode captures is not in HDR.</string>
+    <string name="nova_hdr_reason_hdr_metadata_missing">The host display is in HDR, but its HDR metadata is incomplete.</string>
+    <string name="nova_hdr_reason_encoder_offers_no_hdr">The host\'s encoder offers no 10-bit stream for this codec.</string>
+    <string name="nova_hdr_reason_other">The host does not expect HDR for this launch.</string>
     <!-- The evidence behind the plan's notice. -->
     <string name="nova_launch_plan_last_stream">Last stream: %1$s/%2$s FPS.</string>
     <string name="nova_launch_plan_one_percent_low">1%% low: %1$s FPS.</string>
