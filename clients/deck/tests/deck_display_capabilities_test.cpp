@@ -88,7 +88,9 @@ int main(int argc, char** argv) {
         reported = 90;
         display.refresh();
         window.reset();
-        require(published.isEmpty() && display.displayPreview().isEmpty(), "destroyed window retained a display reading");
+        require(published == display.displayPreview() && published.value("output") == "unknown" &&
+            published.value("device_class") == localDeckDeviceInfo().deviceClass &&
+            !published.contains("width") && !published.contains("height"), "destroyed window retained its previous panel");
         require(!display.state().value("known").toBool() && retained() == 60, "removed window retained high FPS authority");
         QWindow replacement;
         display.watchWindow(&replacement);

@@ -1500,7 +1500,8 @@ void testClientMediaNeverReplays() {
         return {200, R"({"status":true})"};
     };
     auto screenSample = makeSample();
-    const auto original = QJsonDocument::fromJson(*clientMediaBody(screenSample, scope)).object();
+    require(transport.uploadClientMedia(screenSample, scope).ok());
+    const auto original = QJsonDocument::fromJson(https.bodies.back()).object();
     screenSample.displayPreview = nova::deck::runtime::deckDisplayPreview(
         nova::deck::runtime::deckDeviceInfo("Framework", "Laptop 13", 10, {}, false), "HDMI-A-1", {1080, 1920}, 1);
     const int beforePreview = https.requests;
@@ -1509,6 +1510,14 @@ void testClientMediaNeverReplays() {
     std::cout << "Qt before " << QJsonDocument(original).toJson(QJsonDocument::Compact).toStdString() << '\n'
               << "Qt after " << https.bodies.back().toStdString() << '\n';
     require(received.take("display_preview").toObject() == screenSample.displayPreview && received == original);
+    nova::deck::runtime::DeckDisplayCapabilities removed;
+    removed.watchWindow(nullptr);
+    screenSample.displayPreview = removed.displayPreview();
+    require(transport.uploadClientMedia(screenSample, scope).ok());
+    auto cleared = QJsonDocument::fromJson(https.bodies.back()).object();
+    const auto missing = cleared.take("display_preview").toObject();
+    require(missing.value("output") == "unknown" && !missing.contains("width") && !missing.contains("height") && cleared == original);
+    std::cout << "Qt removed " << https.bodies.back().toStdString() << '\n';
     https.dropReply = true;
     int before = https.requests; require(!transport.uploadClientMedia(makeSample(), scope).ok() && https.requests == before + 1);
     https.dropReply = false; before = https.requests;

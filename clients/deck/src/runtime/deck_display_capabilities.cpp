@@ -6,6 +6,12 @@
 
 namespace nova::deck::runtime {
 
+static QJsonObject devicePreview(const DeckDeviceInfo& device, const QString& output) {
+    QJsonObject preview{{"device_class", device.deviceClass}, {"output", output}};
+    if (!device.model.isEmpty()) preview["model"] = device.model;
+    return preview;
+}
+
 QJsonObject deckDisplayPreview(const DeckDeviceInfo& device, const QString& connector, QSize screenSize, qreal pixelRatio) {
     // DRM and XRandR connector names distinguish the physical output. A compositor
     // can also expose an opaque virtual desktop which says nothing about the panel.
@@ -16,8 +22,7 @@ QJsonObject deckDisplayPreview(const DeckDeviceInfo& device, const QString& conn
     if (wired.match(connector).hasMatch()) output = "external";
     else if (device.frameMode) output = "virtual_screen";
     else if (internal.match(connector).hasMatch()) output = device.deviceClass == "tv" ? "tv" : "builtin";
-    QJsonObject preview{{"device_class", device.deviceClass}, {"output", output}};
-    if (!device.model.isEmpty()) preview["model"] = device.model;
+    auto preview = devicePreview(device, output);
     const auto width = screenSize.width() * pixelRatio, height = screenSize.height() * pixelRatio;
     if (output != "unknown" && screenSize.width() > 0 && screenSize.height() > 0 && pixelRatio > 0 &&
         width >= 1 && height >= 1 && width <= std::numeric_limits<int>::max() && height <= std::numeric_limits<int>::max()) {
@@ -64,7 +69,10 @@ void DeckDisplayCapabilities::watchScreen() {
 
 void DeckDisplayCapabilities::refresh() {
     applyRate(screen_ ? reader_(screen_) : 0);
-    const auto next = screen_ ? deckDisplayPreview(localDeckDeviceInfo(), screen_->name(), screen_->size(), screen_->devicePixelRatio()) : QJsonObject{};
+    const auto& device = localDeckDeviceInfo();
+    // A media sample with no preview leaves the host's previous screen in place.
+    const auto next = screen_ ? deckDisplayPreview(device, screen_->name(), screen_->size(), screen_->devicePixelRatio())
+                              : devicePreview(device, "unknown");
     if (next != preview_) {
         preview_ = next;
         emit displayPreviewChanged();
