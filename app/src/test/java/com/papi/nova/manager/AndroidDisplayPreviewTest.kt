@@ -26,6 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowBuild
+import org.robolectric.shadows.ShadowDisplayManager.ModeBuilder
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
@@ -72,18 +73,15 @@ class AndroidDisplayPreviewTest {
 
     @Test fun physicalModeUsesTheActivePresentationOrientationAndReportedSinkConnection() {
         val display = Mockito.mock(Display::class.java)
-        val mode = Mockito.mock(Display.Mode::class.java)
-        val sink = Mockito.mock(DeviceProductInfo::class.java)
+        val mode = ModeBuilder.modeBuilder(1).setWidth(3840).setHeight(2160).setRefreshRate(60f).build()
+        fun sink(connection: Int) = DeviceProductInfo("Fixture", "TST", "1", 2020, connection)
         Mockito.`when`(display.isValid).thenReturn(true)
         Mockito.`when`(display.displayId).thenReturn(7)
         Mockito.`when`(display.mode).thenReturn(mode)
-        Mockito.`when`(mode.physicalWidth).thenReturn(3840)
-        Mockito.`when`(mode.physicalHeight).thenReturn(2160)
         Mockito.doAnswer { it.getArgument<Point>(0).set(1080, 1920) }.`when`(display).getRealSize(Mockito.any() ?: Point())
-        Mockito.`when`(display.deviceProductInfo).thenReturn(sink)
-        Mockito.`when`(sink.connectionToSinkType).thenReturn(DeviceProductInfo.CONNECTION_TO_SINK_DIRECT)
+        Mockito.`when`(display.deviceProductInfo).thenReturn(sink(DeviceProductInfo.CONNECTION_TO_SINK_DIRECT))
         assertEquals(Panel(7, 2160, 3840, Connection.EXTERNAL), AndroidDisplayPreview.panel(display))
-        Mockito.`when`(sink.connectionToSinkType).thenReturn(DeviceProductInfo.CONNECTION_TO_SINK_BUILT_IN)
+        Mockito.`when`(display.deviceProductInfo).thenReturn(sink(DeviceProductInfo.CONNECTION_TO_SINK_BUILT_IN))
         assertEquals(Panel(7, 2160, 3840, Connection.BUILTIN), AndroidDisplayPreview.panel(display))
         Mockito.`when`(display.isValid).thenReturn(false)
         assertNull(AndroidDisplayPreview.panel(display))

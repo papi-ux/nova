@@ -47,7 +47,14 @@ int main(int argc, char** argv) {
         DeckDisplayCapabilities display([&](QScreen*) { return reported; });
         retained = display.rateLimitReader();
         require(retained() == 60 && !display.state().value("known").toBool(), "missing window inferred a fast display");
-        auto window = std::make_unique<QWindow>();
+        QScreen* panel = nullptr;
+        QScreen* monitor = nullptr;
+        for (auto* output : app.screens()) {
+            if (output->name() == "eDP-1") panel = output;
+            if (output->name() == "HDMI-A-1") monitor = output;
+        }
+        require(panel && monitor, "missing named test screens");
+        auto window = std::make_unique<QWindow>(panel);
         QJsonObject published;
         QObject::connect(&display, &DeckDisplayCapabilities::displayPreviewChanged, [&] { published = display.displayPreview(); });
         display.watchWindow(window.get());
@@ -56,7 +63,7 @@ int main(int argc, char** argv) {
         require(published == expected && published.value("width").toInt() == qRound(screen->size().width() * screen->devicePixelRatio()),
             "active QWindow screen geometry did not reach the preview");
         require(app.screens().size() == 2 && published.value("output") == "builtin", "missing built-in screen fixture");
-        window->setScreen(app.screens().at(1));
+        window->setScreen(monitor);
         require(published.value("output") == "external" && published.value("width") == 1080 && published.value("height") == 1920,
             "moving the stream window to a portrait monitor retained its built-in screen");
         window->setScreen(screen);
