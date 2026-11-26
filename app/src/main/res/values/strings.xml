@@ -1100,13 +1100,13 @@
     <string name="nova_quick_menu_host_controls_unavailable_caption">host controls unavailable</string>
     <string name="nova_quick_menu_session_ending_caption">session ending</string>
     <string name="nova_quick_menu_mode_unknown">Checking stream mode</string>
+    <string name="nova_quick_menu_mode_unavailable">Stream mode unavailable</string>
     <string name="nova_quick_menu_mode_source_auto">Mode picked automatically</string>
     <string name="nova_quick_menu_mode_source_explicit">Mode you picked</string>
     <string name="nova_quick_menu_mode_role_owner">Your session</string>
     <string name="nova_quick_menu_command_center_title">Command Center</string>
     <string name="nova_quick_menu_command_center_subtitle">Stream health, tuning, and session controls</string>
-    <string name="nova_quick_menu_headless_subtitle">Session controls for Private Stream</string>
-    <string name="nova_quick_menu_virtual_subtitle">Session controls for virtual display streaming</string>
+    <string name="nova_quick_menu_session_mode_subtitle">Session controls for %1$s</string>
     <string name="nova_quick_menu_shutdown_subtitle">Host shutdown is in progress. Session actions are limited.</string>
     <string name="nova_quick_menu_health_checking">Checking session health</string>
     <string name="nova_quick_menu_health_host_render">Host is rendering below the stream FPS target.</string>

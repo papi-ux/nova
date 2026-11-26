@@ -583,6 +583,92 @@ class NovaQuickMenuUiStateTest {
         assertEquals("a Space's own label still wins", "Living Room Space", pill("gamescope_stream", label = "Living Room Space", context = named))
     }
 
+    @Test
+    fun commandCenterHeadingNamesTheGamescopeRouteOnAHeadlessHost() {
+        val live = status(
+            displayMode = PolarisSessionStatus.DisplayModeStatus(
+                selection = "gamescope_stream", label = "Gamescope Stream", effectiveHeadless = true,
+            ),
+            encoder = PolarisSessionStatus.EncoderStatus(activeBackend = "nvenc"),
+        )
+        val state = quickState(status = live)
+
+        assertEquals("Gamescope Stream · NVENC", state.sessionMode.label)
+        assertEquals("Session controls for Gamescope Stream", state.subtitle)
+    }
+
+    @Test
+    fun commandCenterHeadingAndPillUseTheSelectedRouteEvenWhenAnotherWasRequested() {
+        val routes = mapOf(
+            "headless_stream" to "Private Stream",
+            "windowed_stream" to "Private Stream (GPU-native)",
+            "host_virtual_display" to "Host Virtual Display",
+            "desktop_display" to "Mirror Desktop",
+            "desktop_takeover" to "Desktop Takeover",
+            "gamescope_stream" to "Gamescope Stream",
+            "headless_dongle" to "Headless Dongle",
+        )
+        for ((selection, name) in routes) {
+            val state = quickState(status = status(displayMode = PolarisSessionStatus.DisplayModeStatus(
+                selection = selection, requested = "windowed_stream",
+            )))
+            assertEquals(selection, name, state.sessionMode.label)
+            assertEquals(selection, "Session controls for $name", state.subtitle)
+        }
+    }
+
+    @Test
+    fun commandCenterHeadingKeepsTheHostNameAndLeavesViewerAndEncoderInThePill() {
+        val state = quickState(status = status(
+            clientRole = "viewer",
+            displayMode = PolarisSessionStatus.DisplayModeStatus(selection = "gamescope_stream", label = "Living Room Space"),
+            encoder = PolarisSessionStatus.EncoderStatus(activeBackend = "nvenc"),
+        ))
+        assertEquals("Watching · Living Room Space · NVENC", state.sessionMode.label)
+        assertEquals("Session controls for Living Room Space", state.subtitle)
+    }
+
+    @Test
+    fun commandCenterHeadingStaysGenericWithoutAReportedRouteAndDuringIdle() {
+        val generic = "Stream health, tuning, and session controls"
+        assertEquals(generic, quickState(status = null, lastStatus = status()).subtitle)
+        for (display in listOf(
+            PolarisSessionStatus.DisplayModeStatus(),
+            PolarisSessionStatus.DisplayModeStatus(requested = "auto", effectiveHeadless = true),
+            PolarisSessionStatus.DisplayModeStatus(selection = "future_route", requested = "desktop_display"),
+        )) {
+            val state = quickState(status = status(displayMode = display))
+            assertEquals(generic, state.subtitle)
+            assertEquals("Stream mode unavailable", state.sessionMode.label)
+        }
+        val idle = status(state = "idle").copy(streamingActive = false)
+        assertEquals(generic, quickState(status = idle).subtitle)
+    }
+
+    @Test
+    fun commandCenterHeadingUsesLegacyRouteNamesAndPositiveDisplayFlags() {
+        for ((display, name) in listOf(
+            PolarisSessionStatus.DisplayModeStatus(requested = "headless", effectiveHeadless = true) to "Private Stream",
+            PolarisSessionStatus.DisplayModeStatus(requested = "virtual_display") to "Host Virtual Display",
+            PolarisSessionStatus.DisplayModeStatus(virtualDisplay = true) to "Host Virtual Display",
+            PolarisSessionStatus.DisplayModeStatus(mirrorDesktop = true) to "Mirror Desktop",
+        )) {
+            val state = quickState(status = status(displayMode = display))
+            assertEquals(name, state.sessionMode.label)
+            assertEquals("Session controls for $name", state.subtitle)
+        }
+    }
+
+    @Test
+    fun commandCenterHeadingPrioritizesShutdownOverTheReportedRoute() {
+        val shutdown = "Host shutdown is in progress. Session actions are limited."
+        assertEquals(shutdown, quickState(status = status(state = "tearing_down")).subtitle)
+        assertEquals(shutdown, quickState(status = status().copy(shutdownRequested = true)).subtitle)
+        assertEquals(shutdown, quickState(status = status(
+            controls = PolarisSessionStatus.ControlsStatus(shutdownInProgress = true),
+        )).subtitle)
+    }
+
     private fun pill(
         requested: String,
         label: String = "",

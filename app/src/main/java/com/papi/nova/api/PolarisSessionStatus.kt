@@ -668,27 +668,33 @@ data class PolarisSessionStatus(
         }
     val isHeadlessMode get() = displayMode.effectiveHeadless
     val isVirtualDisplayMode get() = displayMode.virtualDisplay
-    /**
-     * The display mode this session runs in, read from the host's selection, its label, then its
-     * flags. [SessionMode.HOST_LABEL] is a label Nova has no name for, such as a Space's.
-     */
-    val sessionMode: SessionMode get() = when {
-        displayMode.selection.equals("windowed_stream", ignoreCase = true) ||
-            displayMode.requested.equals("windowed_stream", ignoreCase = true) -> SessionMode.PRIVATE_STREAM_GPU_NATIVE
-        displayMode.selection.equals("desktop_display", ignoreCase = true) ||
-            displayMode.requested.equals("desktop_display", ignoreCase = true) -> SessionMode.MIRROR_DESKTOP
-        displayMode.selection.equals("desktop_takeover", ignoreCase = true) ||
-            displayMode.requested.equals("desktop_takeover", ignoreCase = true) -> SessionMode.DESKTOP_TAKEOVER
-        displayMode.label.isNotBlank() -> sessionModeOfLabel(displayMode.label)
-        // After the label: a Space runs in gamescope_stream under its own name. What the host
-        // selected outranks what was asked for, so a gamescope_stream request the host ran as a
-        // Private Stream reads as one.
-        displayMode.selection.ifBlank { displayMode.requested }
-            .equals("gamescope_stream", ignoreCase = true) -> SessionMode.GAMESCOPE_STREAM
-        displayMode.selection.ifBlank { displayMode.requested }
-            .equals("headless_dongle", ignoreCase = true) -> SessionMode.HEADLESS_DONGLE
-        displayMode.effectiveHeadless -> SessionMode.PRIVATE_STREAM
-        displayMode.virtualDisplay -> SessionMode.HOST_VIRTUAL_DISPLAY
+    /** A Space can have its own label. Older hosts may send only a request or display flags. */
+    val reportedSessionMode: SessionMode?
+        get() {
+            if (displayMode.label.isNotBlank()) return sessionModeOfLabel(displayMode.label)
+            val id = displayMode.selection.ifBlank { displayMode.requested }
+            return when (PolarisStreamDisplayMode.normalize(id.lowercase(Locale.ROOT))) {
+                PolarisClientSettings.MODE_HEADLESS_STREAM -> SessionMode.PRIVATE_STREAM
+                PolarisClientSettings.MODE_GPU_NATIVE_TEST -> SessionMode.PRIVATE_STREAM_GPU_NATIVE
+                PolarisClientSettings.MODE_DESKTOP_DISPLAY -> SessionMode.MIRROR_DESKTOP
+                PolarisClientSettings.MODE_DESKTOP_TAKEOVER -> SessionMode.DESKTOP_TAKEOVER
+                PolarisClientSettings.MODE_HOST_VIRTUAL_DISPLAY -> SessionMode.HOST_VIRTUAL_DISPLAY
+                PolarisClientSettings.MODE_GAMESCOPE_STREAM -> SessionMode.GAMESCOPE_STREAM
+                PolarisClientSettings.MODE_HEADLESS_DONGLE -> SessionMode.HEADLESS_DONGLE
+                "", "auto" -> when {
+                    displayMode.mirrorDesktop -> SessionMode.MIRROR_DESKTOP
+                    displayMode.virtualDisplay -> SessionMode.HOST_VIRTUAL_DISPLAY
+                    // Gamescope and Private Stream can both set effectiveHeadless.
+                    else -> null
+                }
+                else -> null
+            }
+        }
+
+    /** The HUD also supports older hosts by falling back to their display flags. */
+    val sessionMode: SessionMode get() = reportedSessionMode ?: when {
+        isHeadlessMode -> SessionMode.PRIVATE_STREAM
+        isVirtualDisplayMode -> SessionMode.HOST_VIRTUAL_DISPLAY
         else -> SessionMode.MIRROR_DESKTOP
     }
     /** [sessionMode] in English, as the HUD shows it; the Command Center names it from resources. */
@@ -734,6 +740,7 @@ data class PolarisSessionStatus(
         "headless", "headless stream", "private headless stream", "private stream" -> SessionMode.PRIVATE_STREAM
         "gpu-native stream", "gpu-native test", "windowed stream", "private stream (gpu-native)" -> SessionMode.PRIVATE_STREAM_GPU_NATIVE
         "desktop display", "host display", "desktop", "mirror desktop" -> SessionMode.MIRROR_DESKTOP
+        "desktop takeover" -> SessionMode.DESKTOP_TAKEOVER
         "virtual display", "host virtual display" -> SessionMode.HOST_VIRTUAL_DISPLAY
         "gamescope stream" -> SessionMode.GAMESCOPE_STREAM
         "headless dongle" -> SessionMode.HEADLESS_DONGLE

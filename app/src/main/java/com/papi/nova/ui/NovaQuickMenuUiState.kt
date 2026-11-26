@@ -361,8 +361,9 @@ data class NovaQuickMenuUiState(
             }
 
             val sessionDetail = resolveSessionDetail(context, status)
+            val modeName = status?.let { sessionModeName(context, it) }
             val sessionMode = NovaQuickMenuChip(
-                label = resolveSessionModeLabel(context, status),
+                label = resolveSessionModeLabel(context, status, modeName),
                 tone = when {
                     status == null -> NovaQuickMenuTone.MUTED
                     status.isShuttingDown -> NovaQuickMenuTone.WARNING
@@ -372,9 +373,9 @@ data class NovaQuickMenuUiState(
                 }
             )
             val subtitle = when {
-                status?.isShuttingDown == true -> context.getString(R.string.nova_quick_menu_shutdown_subtitle)
-                status?.isHeadlessMode == true -> context.getString(R.string.nova_quick_menu_headless_subtitle)
-                status?.isVirtualDisplayMode == true -> context.getString(R.string.nova_quick_menu_virtual_subtitle)
+                shutdownInProgress -> context.getString(R.string.nova_quick_menu_shutdown_subtitle)
+                status != null && (status.isSessionAlive || status.isStreaming) && modeName != null ->
+                    context.getString(R.string.nova_quick_menu_session_mode_subtitle, modeName)
                 else -> context.getString(R.string.nova_quick_menu_command_center_subtitle)
             }
 
@@ -1216,13 +1217,14 @@ data class NovaQuickMenuUiState(
 
         // The pill names the mode and the encoder. Capture path, mode source, and role go on
         // the detail line so the health summary beside the pill keeps its room.
-        private fun resolveSessionModeLabel(context: Context, status: PolarisSessionStatus?): String {
+        private fun resolveSessionModeLabel(context: Context, status: PolarisSessionStatus?, modeName: String?): String {
             if (status == null) {
                 return context.getString(R.string.nova_quick_menu_mode_unknown)
             }
-            val base = listOf(sessionModeName(context, status), status.encoderSelectionLabel)
-                .filter { it.isNotBlank() }
-                .joinToString(" · ")
+            val base = listOf(
+                modeName ?: context.getString(R.string.nova_quick_menu_mode_unavailable),
+                status.encoderSelectionLabel,
+            ).filter { it.isNotBlank() }.joinToString(" · ")
             return if (status.isViewer) {
                 context.getString(R.string.nova_session_mode_watch_format, base)
             } else {
@@ -1231,14 +1233,12 @@ data class NovaQuickMenuUiState(
         }
 
         /**
-         * The session pill's mode: the host's own name for it, as the library's picker, the game
-         * page and Settings show it, so a mode reads the same wherever Nova names it. Polaris names
-         * windowed_stream "Private Stream (GPU-native)" and headless_stream "Private Stream". A
-         * host that sends no name gets Nova's, from resources, by the names the library uses.
+         * The heading and pill share the host's label, including a Space's own name. A host
+         * that reports just the route ID gets the same localized name as the library picker.
          */
-        private fun sessionModeName(context: Context, status: PolarisSessionStatus): String =
+        private fun sessionModeName(context: Context, status: PolarisSessionStatus): String? =
             status.displayMode.label.trim().ifBlank {
-                when (status.sessionMode) {
+                when (status.reportedSessionMode) {
                     PolarisSessionStatus.SessionMode.PRIVATE_STREAM -> context.getString(R.string.nova_session_mode_headless)
                     PolarisSessionStatus.SessionMode.PRIVATE_STREAM_GPU_NATIVE -> context.getString(R.string.nova_library_launch_gpu_native_test)
                     PolarisSessionStatus.SessionMode.MIRROR_DESKTOP -> context.getString(R.string.nova_session_mode_host_display)
@@ -1246,8 +1246,7 @@ data class NovaQuickMenuUiState(
                     PolarisSessionStatus.SessionMode.HOST_VIRTUAL_DISPLAY -> context.getString(R.string.nova_session_mode_virtual_display)
                     PolarisSessionStatus.SessionMode.GAMESCOPE_STREAM -> context.getString(R.string.nova_library_launch_gamescope)
                     PolarisSessionStatus.SessionMode.HEADLESS_DONGLE -> context.getString(R.string.nova_library_launch_dongle)
-                    // Only a label Nova has no name for reads as the host's; there is none here.
-                    PolarisSessionStatus.SessionMode.HOST_LABEL -> ""
+                    PolarisSessionStatus.SessionMode.HOST_LABEL, null -> null
                 }
             }
 
