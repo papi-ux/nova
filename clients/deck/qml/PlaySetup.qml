@@ -230,9 +230,10 @@ FocusScope {
             client_profile: "PC profile", device_profile_v1: "Device profile", capability_validation: "Available hardware", composed_display_components: "Display choices" }
         return (labels[field.key] || field.key) + ": " + value + " · " + (sources[field.source] || "Host plan") + (field.normalized ? " (adjusted)" : "")
     }
+    readonly property string defaultRouteName: launchPolicy.hostDefault && (launchPolicy.known || launchPolicy.followsHostDefault === false)
+        ? modeLabel(launchPolicy.hostDefault) : ""
     readonly property string planHeadline: spaceDestination ? "Play in " + destinationName
-        : configuration.launchMode === "default" && launchPolicy.followsHostDefault === false ? modeLabel(launchPolicy.hostDefault)
-        : configuration.launchMode === "default" ? "Play on Desktop" : modeLabel(configuration.launchMode)
+        : configuration.launchMode === "default" ? (defaultRouteName || defaultLaunchLabel) : modeLabel(configuration.launchMode)
     readonly property string planIntro: "Start " + gameTitle + (spaceDestination ? " in " + destinationName + " on " : " on ")
         + hostName + " and stream it here."
     readonly property var planFacts: [
@@ -251,7 +252,7 @@ FocusScope {
                 && (!codecManagesEncoder || (f.key !== "preferred_codec" && f.key !== "hdr"))).map(hostPlanFact).join("\n")
                 || (toolsState.copy || "The host confirms its settings when the game starts.") },
         { key: "Launch", value: modeLabel(configuration.launchMode), detail: spaceDestination ? "Uses this Space's launch settings."
-            : configuration.launchMode === "default" ? (launchPolicy.known ? defaultLaunchLabel + ": " + modeLabel(launchPolicy.hostDefault) : "Uses your PC's launch settings.")
+            : configuration.launchMode === "default" ? (defaultRouteName ? defaultLaunchLabel + ": " + defaultRouteName : "Uses your PC's launch settings.")
             : "Applies to this launch; the PC default stays unchanged." }
     ]
     component Copy: Label {

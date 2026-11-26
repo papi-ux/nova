@@ -1583,6 +1583,21 @@ int main(int argc, char** argv) {
         !setup->property("notice").toString().isEmpty() && setup->property("error").toString().isEmpty(),
         "retiring a launch mode reset the codec or failed to save");
 
+    const auto mirrorPolicy = preview->property("launchPolicy");
+    preview->setProperty("launchPolicy", QVariantMap{{"known", true}, {"followsHostDefault", true},
+        {"hostDefault", "headless_stream"}, {"allowed", QVariantList{"headless_stream"}}});
+    settle();
+    require(setup->property("planHeadline").toString() == "Private Stream",
+        "a game following the private host route promised to play on the desktop");
+    preview->setProperty("launchPolicy", mirrorPolicy);
+    settle();
+    require(setup->property("planHeadline").toString() == "Mirror Desktop",
+        "the plan did not name the host's desktop mirror");
+    preview->setProperty("launchPolicy", QVariantMap{{"known", false}});
+    settle();
+    require(setup->property("planHeadline").toString() == "Host default",
+        "a host that supplied no route was shown as a desktop mirror");
+
     // Per-app refusal outranks a mode which is generally available on the PC.
     preview->setProperty("launchPolicy", QVariantMap{{"known", true}, {"hostDefault", "windowed_stream"},
         {"followsHostDefault", false}, {"defaultAvailable", false},
