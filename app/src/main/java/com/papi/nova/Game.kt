@@ -368,6 +368,12 @@ private val companionControlReopenGeneration = CompanionControlReopenGeneration(
 private var lastQuickMenuInteractionDisplayId:Int = INVALID_DISPLAY_ID
 private var isTopResumedActivity:Boolean = false
 private var externalDisplayControlPresentation:ExternalDisplayControlHost? = null
+    set(value) {
+        field = value
+        shownCompanionDisplay = value?.takeIf { it.isHostShowing() }?.controlDisplay
+    }
+@Volatile private var shownCompanionDisplay:Display? = null
+private val previewDevice by lazy { com.papi.nova.manager.AndroidDisplayPreview.device(this) }
 private var externalDisplayListener:DisplayManager.DisplayListener? = null
 @Volatile private var lastClientPresentationRefreshRate:Float = 0f
 @Volatile private var lastClientPresentationDisplayModeId:Int = 0
@@ -702,6 +708,7 @@ companionControlHasWindowFocus = false
 try
 {
 presentation.show()
+shownCompanionDisplay = companionDisplay
 updateCompanionCommandDeck()
 ExternalDisplayControlPresentation.ensureCompanionControlsNotification(this)
 }
@@ -7140,15 +7147,17 @@ val manualProfileOverride:Boolean,
 val deviceCapabilities:JSONObject?,
 val runtime:JSONObject?,
 val appliedStreamSettings:JSONObject?,
-val clientPresentation:JSONObject?
+val clientPresentation:JSONObject?,
+val observedSession:com.papi.nova.api.PolarisSessionStatus?,
+val streamToken:String?
 )
 
-private fun reportPolarisClientSettingsSnapshot(clientPresentation:JSONObject?):Boolean {
-val snapshot = captureClientSettingsSnapshot(clientPresentation) ?: return false
+private fun reportPolarisClientSettingsSnapshot(clientPresentation:JSONObject?, observedSession:com.papi.nova.api.PolarisSessionStatus? = null):Boolean {
+val snapshot = captureClientSettingsSnapshot(clientPresentation, observedSession) ?: return false
 return sendClientSettingsSnapshot(snapshot)
 }
 
-private fun captureClientSettingsSnapshot(clientPresentation:JSONObject?):ClientSettingsSnapshot? {
+private fun captureClientSettingsSnapshot(clientPresentation:JSONObject?, observedSession:com.papi.nova.api.PolarisSessionStatus?):ClientSettingsSnapshot? {
 val client = novaApiClient
 if ((client == null || !novaHasClientSettings()))
 {
@@ -7180,8 +7189,11 @@ presentationTruth(lastPolarisSessionStatus, true,
     if (lastClientPresentationRefreshRate > 0f) lastClientPresentationRefreshRate else desiredRefreshRate)
 )
 
-return ClientSettingsSnapshot(client, isManualProfileOverride(), lastPolarisDeviceCapabilities, runtime,
-lastPolarisAppliedStreamSettings, clientPresentation)
+val capabilities = lastPolarisDeviceCapabilities?.let {
+    com.papi.nova.manager.StreamSyncManager.capabilitiesForDisplay(it, previewDevice, windowManager.defaultDisplay, shownCompanionDisplay)
+}
+return ClientSettingsSnapshot(client, isManualProfileOverride(), capabilities, runtime,
+lastPolarisAppliedStreamSettings, clientPresentation, observedSession, if (connected) conn?.getSessionToken() else null)
 }
 
 private fun sendClientSettingsSnapshot(snapshot:ClientSettingsSnapshot):Boolean {
@@ -7191,7 +7203,9 @@ snapshot.manualProfileOverride,
 snapshot.deviceCapabilities,
 snapshot.runtime,
 snapshot.appliedStreamSettings,
-snapshot.clientPresentation
+snapshot.clientPresentation,
+snapshot.observedSession,
+snapshot.streamToken
 )
 if (syncStatus != null)
 {
@@ -7258,7 +7272,7 @@ private class ClientPresentationReport(val key:String, val presentation:JSONObje
 private fun reportClientPresentationIfNeeded(status:com.papi.nova.api.PolarisSessionStatus?) {
 val report = clientPresentationReport(status) ?: return
 clientPresentationReports.report(report.key, android.os.SystemClock.elapsedRealtime()) { why ->
-clientPresentationSent(report, why, reportPolarisClientSettingsSnapshot(report.presentation))
+clientPresentationSent(report, why, reportPolarisClientSettingsSnapshot(report.presentation, status))
 }
 }
 
@@ -7272,7 +7286,7 @@ clientPresentationSent(report, why, reportPolarisClientSettingsSnapshot(report.p
 private fun endClientPresentationReport(status:com.papi.nova.api.PolarisSessionStatus?):Thread? {
 clientPresentationReports.endRequested()
 val report = clientPresentationReport(status) ?: return null
-val snapshot = captureClientSettingsSnapshot(report.presentation) ?: return null
+val snapshot = captureClientSettingsSnapshot(report.presentation, status) ?: return null
 return clientPresentationReports.endAsync(report.key, android.os.SystemClock.elapsedRealtime()) { why ->
 clientPresentationSent(report, why, sendClientSettingsSnapshot(snapshot))
 }

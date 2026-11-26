@@ -446,6 +446,14 @@ class StreamSyncManager private constructor() {
             return json
         }
 
+        /** The decoder probe is fixed at launch. Take a fresh output reading for every sync
+         * without mutating a capabilities object already queued for transport. */
+        internal fun capabilitiesForDisplay(
+            capabilities: JSONObject, device: AndroidDisplayPreview.Device, stream: Display?, companion: Display?
+        ): JSONObject = JSONObject(capabilities, capabilities.keys().asSequence().toList().toTypedArray()).put(
+            "display_preview", AndroidDisplayPreview.build(device, AndroidDisplayPreview.panel(stream), AndroidDisplayPreview.panel(companion))
+        )
+
         @JvmStatic
         @JvmOverloads
         fun buildClientRuntime(

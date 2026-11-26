@@ -1024,7 +1024,9 @@ class PolarisApiClient @JvmOverloads constructor(
             deviceCapabilities: JSONObject?,
             clientRuntime: JSONObject?,
             appliedStreamSettings: JSONObject?,
-            clientPresentation: JSONObject?
+            clientPresentation: JSONObject?,
+            observedSession: PolarisSessionStatus? = null,
+            streamToken: String? = null
         ): JSONObject = JSONObject().apply {
             put("sync_mode", syncMode)
             put("manual_override", manualOverride)
@@ -1032,6 +1034,14 @@ class PolarisApiClient @JvmOverloads constructor(
             clientRuntime?.let { put("client_runtime", it) }
             appliedStreamSettings?.let { put("applied_stream_settings", it) }
             clientPresentation?.let { put("client_presentation", it) }
+            if (deviceCapabilities?.has("display_preview") == true && observedSession != null &&
+                observedSession.authorityContractValid && observedSession.streamingActive && !observedSession.shutdownRequested &&
+                observedSession.ownedByClient && observedSession.clientRole == "owner" &&
+                !streamToken.isNullOrBlank() && observedSession.sessionToken == streamToken &&
+                observedSession.appSessionId.isNotBlank() && observedSession.sessionGeneration > 0) {
+                put("app_session_id", observedSession.appSessionId)
+                put("session_generation", observedSession.sessionGeneration)
+            }
         }
 
         @JvmStatic
@@ -3715,7 +3725,9 @@ class PolarisApiClient @JvmOverloads constructor(
                              deviceCapabilities: JSONObject? = null,
                              clientRuntime: JSONObject? = null,
                              appliedStreamSettings: JSONObject? = null,
-                             clientPresentation: JSONObject? = null): PolarisSessionStatus.SyncStatus? {
+                             clientPresentation: JSONObject? = null,
+                             observedSession: PolarisSessionStatus? = null,
+                             streamToken: String? = null): PolarisSessionStatus.SyncStatus? {
         if (manualOverride) retireDoctorAiRequests()
         return try {
             val body = buildClientSettingsBody(
@@ -3724,7 +3736,15 @@ class PolarisApiClient @JvmOverloads constructor(
                 deviceCapabilities = deviceCapabilities,
                 clientRuntime = clientRuntime,
                 appliedStreamSettings = appliedStreamSettings,
-                clientPresentation = clientPresentation
+                clientPresentation = clientPresentation,
+                // A queued reading can lose its session before this send. It must never
+                // borrow the identity of the session that replaced it.
+                observedSession = sessionStatusUpdates.value?.takeIf { current ->
+                    observedSession != null && current.appSessionId == observedSession.appSessionId &&
+                        current.sessionGeneration == observedSession.sessionGeneration &&
+                        current.sessionToken == observedSession.sessionToken
+                },
+                streamToken = streamToken
             )
             val request = Request.Builder()
                 .url("$baseUrl/client-settings")

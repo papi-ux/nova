@@ -142,10 +142,12 @@ object NovaSystemBars {
         val television = uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
         return defaultHidden(
             television,
-            hasBuiltInGamepad(probeInputDevices()),
-            isKnownHandheld(Build.MANUFACTURER.orEmpty(), Build.MODEL.orEmpty()),
+            isGamingHandheld(),
         )
     }
+
+    internal fun isGamingHandheld(): Boolean =
+        isKnownHandheld(Build.MANUFACTURER.orEmpty(), Build.MODEL.orEmpty()) || hasBuiltInGamepad(probeInputDevices())
 
     private fun probeInputDevices(): List<InputProbe> {
         // Android says whether a device is external from Android 10 on. Earlier than

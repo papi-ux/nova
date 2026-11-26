@@ -68,7 +68,7 @@ class GameSourceTimeReportingSourceGuardTest {
         assertTrue("captured on the caller's thread, not in a lifecycle job", !stop.contains("NovaClientPresentationEnd"))
         val end = game.substringAfter("private fun endClientPresentationReport(").substringBefore("\nprivate fun ")
         val requested = end.indexOf("clientPresentationReports.endRequested()")
-        val captured = end.indexOf("val snapshot = captureClientSettingsSnapshot(report.presentation) ?: return null")
+        val captured = end.indexOf("val snapshot = captureClientSettingsSnapshot(report.presentation, status) ?: return null")
         val sent = end.indexOf("return clientPresentationReports.endAsync(report.key, android.os.SystemClock.elapsedRealtime()) { why ->\n" +
             "clientPresentationSent(report, why, sendClientSettingsSnapshot(snapshot))")
         assertTrue("$requested < $captured < $sent", requested in 0 until captured && captured < sent)

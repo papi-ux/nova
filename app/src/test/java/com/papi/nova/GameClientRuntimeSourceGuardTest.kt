@@ -16,7 +16,7 @@ class GameClientRuntimeSourceGuardTest {
             " // Display a message to the user if HEVC was forced on but we still didn't find a decoder"
         )
         val reportSnapshot = game.section(
-            "private fun reportPolarisClientSettingsSnapshot(clientPresentation:JSONObject?):Boolean",
+            "private fun reportPolarisClientSettingsSnapshot(",
             "private fun updateAppliedStreamSettingsFromStatus("
         )
 
