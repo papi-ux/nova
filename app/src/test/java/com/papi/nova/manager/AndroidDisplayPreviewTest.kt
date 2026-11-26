@@ -171,14 +171,15 @@ class AndroidDisplayPreviewTest {
         println("Android after $after")
         send("previous-launch")
         assertFalse(posts.last().has("session_generation"))
+        val previousPosts = posts.size
         status.put("session_generation", 42)
         api.getSessionStatus()
         send()
-        assertFalse(posts.last().has("app_session_id"))
+        assertEquals(previousPosts, posts.size)
         status.put("session_generation", 41).put("owned_by_client", false).put("client_role", "viewer")
         api.getSessionStatus()
         send()
-        assertFalse(posts.last().has("session_generation"))
+        assertEquals(previousPosts, posts.size)
         val viewer = api.sessionStatusUpdates.value
         assertNull(DisplayPreviewSession.capture(viewer, "fixture-token", watch = false))
         api.reportClientSettings(deviceCapabilities = preview, displaySession = DisplayPreviewSession.capture(viewer, "fixture-token", watch = true))

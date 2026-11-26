@@ -3743,6 +3743,9 @@ class PolarisApiClient @JvmOverloads constructor(
                              clientPresentation: JSONObject? = null,
                              displaySession: DisplayPreviewSession? = null): PolarisSessionStatus.SyncStatus? {
         if (manualOverride) retireDoctorAiRequests()
+        // A queued snapshot that lost its session must not overwrite the new stream's
+        // reading, even as an unscoped "last used" report. The host also checks the pair.
+        if (displaySession != null && !displaySession.matches(sessionStatusUpdates.value)) return null
         return try {
             val body = buildClientSettingsBody(
                 syncMode = syncMode,
@@ -3751,9 +3754,7 @@ class PolarisApiClient @JvmOverloads constructor(
                 clientRuntime = clientRuntime,
                 appliedStreamSettings = appliedStreamSettings,
                 clientPresentation = clientPresentation,
-                // A queued reading can lose its session before this send. It must never
-                // borrow the identity of the session that replaced it.
-                displaySession = displaySession?.takeIf { it.matches(sessionStatusUpdates.value) }
+                displaySession = displaySession
             )
             val request = Request.Builder()
                 .url("$baseUrl/client-settings")
