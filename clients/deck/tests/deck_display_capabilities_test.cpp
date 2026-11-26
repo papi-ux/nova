@@ -1,5 +1,6 @@
 #include "runtime/deck_display_capabilities.h"
 #include <QGuiApplication>
+#include <QTemporaryFile>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -10,8 +11,13 @@ using namespace nova::deck::runtime;
 namespace { void require(bool ok, const char* message) { if (!ok) { std::cerr << message << '\n'; std::exit(1); } } }
 
 int main(int argc, char** argv) {
-    // Frame's existing 2D launcher mode also works with an opaque compositor output name.
-    qputenv("NOVA_DECK_FRAME_V4L2", "1");
+    QTemporaryFile topology;
+    require(topology.open(), "cannot create test screens");
+    topology.write(R"({"screens":[{"name":"eDP-1","width":1280,"height":800},
+        {"name":"HDMI-A-1","x":1280,"width":1080,"height":1920}]})");
+    topology.close();
+    qputenv("QT_QPA_PLATFORM", "offscreen:configfile=" + topology.fileName().toUtf8());
+    qunsetenv("NOVA_DECK_FRAME_V4L2");
     QGuiApplication app(argc, argv);
     const auto deck = deckDeviceInfo("Valve", "Galileo", 0, {}, false);
     const auto laptop = deckDeviceInfo("Framework", "Laptop 13", 10, {}, false);
@@ -43,12 +49,18 @@ int main(int argc, char** argv) {
         require(retained() == 60 && !display.state().value("known").toBool(), "missing window inferred a fast display");
         auto window = std::make_unique<QWindow>();
         QJsonObject published;
-        QObject::connect(&display, &DeckDisplayCapabilities::displayPreviewChanged, [&](const QJsonObject& preview) { published = preview; });
+        QObject::connect(&display, &DeckDisplayCapabilities::displayPreviewChanged, [&] { published = display.displayPreview(); });
         display.watchWindow(window.get());
         const auto screen = window->screen();
         const auto expected = deckDisplayPreview(localDeckDeviceInfo(), screen->name(), screen->size(), screen->devicePixelRatio());
         require(published == expected && published.value("width").toInt() == qRound(screen->size().width() * screen->devicePixelRatio()),
             "active QWindow screen geometry did not reach the preview");
+        require(app.screens().size() == 2 && published.value("output") == "builtin", "missing built-in screen fixture");
+        window->setScreen(app.screens().at(1));
+        require(published.value("output") == "external" && published.value("width") == 1080 && published.value("height") == 1920,
+            "moving the stream window to a portrait monitor retained its built-in screen");
+        window->setScreen(screen);
+        require(published == expected, "moving the stream back retained its external monitor");
         require(retained() == 90 && display.state().value("refreshHz") == 90, "active window rate not read");
         int changes = 0;
         QObject::connect(&display, &DeckDisplayCapabilities::stateChanged, [&] { ++changes; });

@@ -1,6 +1,7 @@
 #include "runtime/deck_device_info.h"
 #include <QFile>
 #include <QStringList>
+#include <algorithm>
 
 namespace nova::deck::runtime {
 namespace {
@@ -15,7 +16,8 @@ DeckDeviceInfo deckDeviceInfo(const QString& vendor, QString model, int chassis,
     model = model.trimmed();
     static const QStringList placeholders{"unknown", "none", "not specified", "system product name",
         "default string", "to be filled by o.e.m.", "to be filled by oem"};
-    if (placeholders.contains(model, Qt::CaseInsensitive)) model.clear();
+    if (placeholders.contains(model, Qt::CaseInsensitive) || model.toUtf8().size() > 128 ||
+        std::any_of(model.cbegin(), model.cend(), [](QChar c) { return c.category() == QChar::Other_Control; })) model.clear();
     const bool steamDeck = vendor.contains("Valve", Qt::CaseInsensitive) &&
         (model == "Jupiter" || model == "Galileo" || model.contains("Steam Deck", Qt::CaseInsensitive));
     QString deviceClass = "unknown";

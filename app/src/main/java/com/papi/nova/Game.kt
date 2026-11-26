@@ -370,7 +370,7 @@ private var isTopResumedActivity:Boolean = false
 private var externalDisplayControlPresentation:ExternalDisplayControlHost? = null
     set(value) {
         field = value
-        shownCompanionDisplay = value?.takeIf { it.isHostShowing() }?.controlDisplay
+        shownCompanionDisplay = null
     }
 @Volatile private var shownCompanionDisplay:Display? = null
 private val previewDevice by lazy { com.papi.nova.manager.AndroidDisplayPreview.device(this) }
@@ -841,6 +841,10 @@ companionControlDisplayId = companionDisplayId
 companionControlHasWindowFocus = false
 updateCompanionCommandDeck()
 return true
+}
+
+fun companionActivityStarted(activity:ExternalDisplayControlActivity) {
+    if (externalDisplayControlPresentation === activity) shownCompanionDisplay = activity.controlDisplay
 }
 
 fun detachExternalDisplayControlActivity(activity:ExternalDisplayControlActivity) {
@@ -7148,8 +7152,7 @@ val deviceCapabilities:JSONObject?,
 val runtime:JSONObject?,
 val appliedStreamSettings:JSONObject?,
 val clientPresentation:JSONObject?,
-val observedSession:com.papi.nova.api.PolarisSessionStatus?,
-val streamToken:String?
+val displaySession:com.papi.nova.api.DisplayPreviewSession?
 )
 
 private fun reportPolarisClientSettingsSnapshot(clientPresentation:JSONObject?, observedSession:com.papi.nova.api.PolarisSessionStatus? = null):Boolean {
@@ -7193,7 +7196,8 @@ val capabilities = lastPolarisDeviceCapabilities?.let {
     com.papi.nova.manager.StreamSyncManager.capabilitiesForDisplay(it, previewDevice, windowManager.defaultDisplay, shownCompanionDisplay)
 }
 return ClientSettingsSnapshot(client, isManualProfileOverride(), capabilities, runtime,
-lastPolarisAppliedStreamSettings, clientPresentation, observedSession, if (connected) conn?.getSessionToken() else null)
+lastPolarisAppliedStreamSettings, clientPresentation, com.papi.nova.api.DisplayPreviewSession.capture(
+    observedSession, if (connected) conn?.getSessionToken() else null, watchOnlyRequested))
 }
 
 private fun sendClientSettingsSnapshot(snapshot:ClientSettingsSnapshot):Boolean {
@@ -7204,8 +7208,7 @@ snapshot.deviceCapabilities,
 snapshot.runtime,
 snapshot.appliedStreamSettings,
 snapshot.clientPresentation,
-snapshot.observedSession,
-snapshot.streamToken
+snapshot.displaySession
 )
 if (syncStatus != null)
 {

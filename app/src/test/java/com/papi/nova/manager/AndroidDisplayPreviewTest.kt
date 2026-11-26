@@ -2,10 +2,13 @@ package com.papi.nova.manager
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Point
+import android.hardware.display.DeviceProductInfo
 import android.hardware.display.DisplayManager
 import android.view.Display
 import androidx.test.core.app.ApplicationProvider
 import com.papi.nova.api.PolarisApiClient
+import com.papi.nova.api.DisplayPreviewSession
 import com.papi.nova.manager.AndroidDisplayPreview.Connection
 import com.papi.nova.manager.AndroidDisplayPreview.Device
 import com.papi.nova.manager.AndroidDisplayPreview.Panel
@@ -18,6 +21,7 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -64,6 +68,25 @@ class AndroidDisplayPreviewTest {
         assertEquals(1080, wired.getInt("width"))
         assertEquals(1920, wired.getInt("height"))
         assertFalse(wired.has("companion"))
+    }
+
+    @Test fun physicalModeUsesTheActivePresentationOrientationAndReportedSinkConnection() {
+        val display = Mockito.mock(Display::class.java)
+        val mode = Mockito.mock(Display.Mode::class.java)
+        val sink = Mockito.mock(DeviceProductInfo::class.java)
+        Mockito.`when`(display.isValid).thenReturn(true)
+        Mockito.`when`(display.displayId).thenReturn(7)
+        Mockito.`when`(display.mode).thenReturn(mode)
+        Mockito.`when`(mode.physicalWidth).thenReturn(3840)
+        Mockito.`when`(mode.physicalHeight).thenReturn(2160)
+        Mockito.doAnswer { it.getArgument<Point>(0).set(1080, 1920) }.`when`(display).getRealSize(Mockito.any() ?: Point())
+        Mockito.`when`(display.deviceProductInfo).thenReturn(sink)
+        Mockito.`when`(sink.connectionToSinkType).thenReturn(DeviceProductInfo.CONNECTION_TO_SINK_DIRECT)
+        assertEquals(Panel(7, 2160, 3840, Connection.EXTERNAL), AndroidDisplayPreview.panel(display))
+        Mockito.`when`(sink.connectionToSinkType).thenReturn(DeviceProductInfo.CONNECTION_TO_SINK_BUILT_IN)
+        assertEquals(Panel(7, 2160, 3840, Connection.BUILTIN), AndroidDisplayPreview.panel(display))
+        Mockito.`when`(display.isValid).thenReturn(false)
+        assertNull(AndroidDisplayPreview.panel(display))
     }
 
     @Test fun tvDeviceRequiresPlatformEvidence() {
@@ -133,7 +156,7 @@ class AndroidDisplayPreviewTest {
         assertFalse(posts.last().has("app_session_id"))
         val observed = requireNotNull(api.getSessionStatus())
         fun send(token: String = "fixture-token") = api.reportClientSettings(deviceCapabilities = preview,
-            appliedStreamSettings = applied, observedSession = observed, streamToken = token)
+            appliedStreamSettings = applied, displaySession = DisplayPreviewSession.capture(observed, token, watch = false))
         send()
         val after = posts.last()
         assertEquals("fixture-app", after.getString("app_session_id"))
@@ -156,5 +179,9 @@ class AndroidDisplayPreviewTest {
         api.getSessionStatus()
         send()
         assertFalse(posts.last().has("session_generation"))
+        val viewer = api.sessionStatusUpdates.value
+        assertNull(DisplayPreviewSession.capture(viewer, "fixture-token", watch = false))
+        api.reportClientSettings(deviceCapabilities = preview, displaySession = DisplayPreviewSession.capture(viewer, "fixture-token", watch = true))
+        assertEquals(41, posts.last().getLong("session_generation"))
     }
 }

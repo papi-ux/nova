@@ -67,7 +67,7 @@ void DeckDisplayCapabilities::refresh() {
     const auto next = screen_ ? deckDisplayPreview(localDeckDeviceInfo(), screen_->name(), screen_->size(), screen_->devicePixelRatio()) : QJsonObject{};
     if (next != preview_) {
         preview_ = next;
-        emit displayPreviewChanged(preview_);
+        emit displayPreviewChanged();
     }
 }
 

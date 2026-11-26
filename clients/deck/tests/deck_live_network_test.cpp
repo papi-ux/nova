@@ -2,6 +2,7 @@
 #include "backend/deck_live_read_only_state.h"
 #include "runtime/deck_library_controller.h"
 #include "runtime/deck_native_target.h"
+#include "runtime/deck_display_capabilities.h"
 #include "deck_doctor_fixture.h"
 #include "deck_host_settings_fixture.h"
 #include "deck_game_tools_fixture.h"
@@ -1500,8 +1501,8 @@ void testClientMediaNeverReplays() {
     };
     auto screenSample = makeSample();
     const auto original = QJsonDocument::fromJson(*clientMediaBody(screenSample, scope)).object();
-    screenSample.displayPreview = {{"device_class", "laptop"}, {"model", "Laptop 13"}, {"output", "external"},
-        {"width", 1080}, {"height", 1920}};
+    screenSample.displayPreview = nova::deck::runtime::deckDisplayPreview(
+        nova::deck::runtime::deckDeviceInfo("Framework", "Laptop 13", 10, {}, false), "HDMI-A-1", {1080, 1920}, 1);
     const int beforePreview = https.requests;
     require(transport.uploadClientMedia(screenSample, scope).ok() && https.requests == beforePreview + 1 && https.methods.back() == "POST");
     auto received = QJsonDocument::fromJson(https.bodies.back()).object();
@@ -1558,17 +1559,25 @@ void testMediaProductionFactory() {
     };
     for (const QJsonValue feature : {QJsonValue(false), QJsonValue("true"), QJsonValue(true)}) {
         int uploads = 0;
+        const auto preview = runtime::deckDisplayPreview(runtime::deckDeviceInfo("Valve", "Jupiter", 0, {}, false),
+            "eDP-1", {1280, 800}, 1);
         https.handler = [&](const QUrl& url) -> std::pair<int, QByteArray> {
             if (url.path() == "/polaris/v1/capabilities")
                 return {200, QJsonDocument(QJsonObject{{"features", QJsonObject{{"live_media_telemetry_v1", feature}}}}).toJson()};
-            if (url.path() == "/polaris/v1/session/telemetry") { ++uploads; return {200, R"({"status":true})"}; }
+            if (url.path() == "/polaris/v1/session/telemetry") {
+                const auto body = QJsonDocument::fromJson(https.bodies.back()).object();
+                require(body.value("display_preview").toObject() == preview && body.value("app_session_id") == "media-token" &&
+                    body.value("session_generation") == 41 && body.value("sample").toObject().value("frames_expected") == 10);
+                ++uploads;
+                return {200, R"({"status":true})"};
+            }
             require(url.path() == "/polaris/v1/session/status");
             return {200, R"({"streaming_active":true,"owned_by_client":true,"client_role":"owner","controls":{"host_tuning_allowed":false},"game_id":17,"game_uuid":"media-game","session_token":"media-token","session_generation":41,"app_session_id":"media-token"})"};
         };
         runtime::DeckHudHostObserver observer(target->hostTelemetry, {17, "media-game", "media-token"}, {50, 250, 100});
         until([&] { return observer.snapshot().value("hostFresh").toBool(); });
         const auto now = clientMediaMonotonicMs();
-        require(observer.submitClientMedia({now, {10, 8, 2, 1, now}}) == (feature == true));
+        require(observer.submitClientMedia({now, {10, 8, 2, 1, now}, preview}) == (feature == true));
         if (feature == true) until([&] { return uploads == 1; });
         else { QElapsedTimer timer; timer.start(); while (timer.elapsed() < 70) { QCoreApplication::processEvents(); QThread::msleep(1); } require(uploads == 0); }
     }

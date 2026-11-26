@@ -1762,7 +1762,7 @@ int runDeck(QGuiApplication& app, const QStringList& appArguments) {
     updateResumeContext();
     nativeSession.setDisplayRateLimitReader(displayCapabilities.rateLimitReader());
     QObject::connect(&displayCapabilities, &nova::deck::runtime::DeckDisplayCapabilities::displayPreviewChanged,
-        &nativeSession, &nova::deck::runtime::DeckNativeSessionController::setDisplayPreview);
+        &nativeSession, [&] { nativeSession.setDisplayPreview(displayCapabilities.displayPreview()); });
     nova::deck::runtime::DeckSleepMonitor sleepMonitor(nativeUi);
     QObject::connect(&sleepMonitor, &nova::deck::runtime::DeckSleepMonitor::sleepingChanged,
         &nativeSession, &nova::deck::runtime::DeckNativeSessionController::setSystemSleeping);

@@ -105,6 +105,7 @@ class ExternalDisplayControlActivity : Activity(),
         if (::controller.isInitialized) {
             controller.onStart()
         }
+        owningGame?.companionActivityStarted(this)
     }
 
     override fun onStop() {

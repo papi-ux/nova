@@ -24,7 +24,8 @@ internal object AndroidDisplayPreview {
         val primaryContext = primary?.let(app::createDisplayContext)
         val smallestDp = primaryContext?.resources?.configuration?.smallestScreenWidthDp ?: 0
         val mobile = app.packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
-        val model = Build.MODEL?.trim()?.takeIf { it.isNotEmpty() && !it.equals(Build.UNKNOWN, true) }
+        val model = Build.MODEL?.trim()?.takeIf { it.isNotEmpty() && !it.equals(Build.UNKNOWN, true) &&
+            it.toByteArray().size <= 128 && it.none(Char::isISOControl) }
         val thor = model.equals("AYN Thor", true) ||
             (Build.MANUFACTURER.equals("AYN", true) && model.equals("Thor", true))
         val deviceClass = when {
@@ -40,13 +41,14 @@ internal object AndroidDisplayPreview {
     @Suppress("DEPRECATION")
     fun panel(display: Display?): Panel? {
         if (display == null || !display.isValid || display.state == Display.STATE_OFF) return null
-        val connection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            when (display.deviceProductInfo?.connectionToSinkType) {
-                DeviceProductInfo.CONNECTION_TO_SINK_BUILT_IN -> Connection.BUILTIN
-                DeviceProductInfo.CONNECTION_TO_SINK_DIRECT, DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE -> Connection.EXTERNAL
-                else -> Connection.UNKNOWN
-            }
-        } else Connection.UNKNOWN
+        val sink = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try { display.deviceProductInfo?.connectionToSinkType } catch (_: RuntimeException) { null }
+        } else null
+        val connection = when (sink) {
+            DeviceProductInfo.CONNECTION_TO_SINK_BUILT_IN -> Connection.BUILTIN
+            DeviceProductInfo.CONNECTION_TO_SINK_DIRECT, DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE -> Connection.EXTERNAL
+            else -> Connection.UNKNOWN
+        }
         // Mode dimensions are physical pixels. The full display's size supplies its current
         // orientation even on handheld firmware which mounts a portrait panel sideways.
         val size = Point()

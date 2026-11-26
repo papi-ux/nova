@@ -33,7 +33,7 @@ public:
     std::function<int()> rateLimitReader() const;
 signals:
     void stateChanged();
-    void displayPreviewChanged(const QJsonObject& preview);
+    void displayPreviewChanged();
 private:
     void watchScreen();
     void applyRate(double rate);

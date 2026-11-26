@@ -73,6 +73,26 @@ data class PolarisApiRejection(
     val error: String,
 )
 
+/** Binds an output reading to the connected GameStream launch and its paired status read. */
+class DisplayPreviewSession private constructor(
+    val appSessionId: String, val generation: Long, private val token: String, private val watch: Boolean
+) {
+    internal fun matches(status: PolarisSessionStatus?): Boolean =
+        status != null && matchesReceiver(status, token, watch) && status.appSessionId == appSessionId && status.sessionGeneration == generation
+
+    companion object {
+        private fun matchesReceiver(status: PolarisSessionStatus?, token: String?, watch: Boolean): Boolean =
+            status != null && status.authorityContractValid && status.streamingActive && !status.shutdownRequested &&
+                !token.isNullOrBlank() && status.sessionToken == token && status.appSessionId.isNotBlank() && status.sessionGeneration > 0 &&
+                (if (watch) status.isViewer && !status.ownedByClient else status.clientRole == "owner" && status.ownedByClient)
+
+        internal fun capture(status: PolarisSessionStatus?, token: String?, watch: Boolean): DisplayPreviewSession? {
+            if (status == null || token == null || !matchesReceiver(status, token, watch)) return null
+            return DisplayPreviewSession(status.appSessionId, status.sessionGeneration, token, watch)
+        }
+    }
+}
+
 class PolarisApiRejectedException(
     val rejection: PolarisApiRejection,
 ) : IOException(rejection.error)
@@ -1025,8 +1045,7 @@ class PolarisApiClient @JvmOverloads constructor(
             clientRuntime: JSONObject?,
             appliedStreamSettings: JSONObject?,
             clientPresentation: JSONObject?,
-            observedSession: PolarisSessionStatus? = null,
-            streamToken: String? = null
+            displaySession: DisplayPreviewSession? = null
         ): JSONObject = JSONObject().apply {
             put("sync_mode", syncMode)
             put("manual_override", manualOverride)
@@ -1034,13 +1053,9 @@ class PolarisApiClient @JvmOverloads constructor(
             clientRuntime?.let { put("client_runtime", it) }
             appliedStreamSettings?.let { put("applied_stream_settings", it) }
             clientPresentation?.let { put("client_presentation", it) }
-            if (deviceCapabilities?.has("display_preview") == true && observedSession != null &&
-                observedSession.authorityContractValid && observedSession.streamingActive && !observedSession.shutdownRequested &&
-                observedSession.ownedByClient && observedSession.clientRole == "owner" &&
-                !streamToken.isNullOrBlank() && observedSession.sessionToken == streamToken &&
-                observedSession.appSessionId.isNotBlank() && observedSession.sessionGeneration > 0) {
-                put("app_session_id", observedSession.appSessionId)
-                put("session_generation", observedSession.sessionGeneration)
+            if (deviceCapabilities?.has("display_preview") == true && displaySession != null) {
+                put("app_session_id", displaySession.appSessionId)
+                put("session_generation", displaySession.generation)
             }
         }
 
@@ -3726,8 +3741,7 @@ class PolarisApiClient @JvmOverloads constructor(
                              clientRuntime: JSONObject? = null,
                              appliedStreamSettings: JSONObject? = null,
                              clientPresentation: JSONObject? = null,
-                             observedSession: PolarisSessionStatus? = null,
-                             streamToken: String? = null): PolarisSessionStatus.SyncStatus? {
+                             displaySession: DisplayPreviewSession? = null): PolarisSessionStatus.SyncStatus? {
         if (manualOverride) retireDoctorAiRequests()
         return try {
             val body = buildClientSettingsBody(
@@ -3739,12 +3753,7 @@ class PolarisApiClient @JvmOverloads constructor(
                 clientPresentation = clientPresentation,
                 // A queued reading can lose its session before this send. It must never
                 // borrow the identity of the session that replaced it.
-                observedSession = sessionStatusUpdates.value?.takeIf { current ->
-                    observedSession != null && current.appSessionId == observedSession.appSessionId &&
-                        current.sessionGeneration == observedSession.sessionGeneration &&
-                        current.sessionToken == observedSession.sessionToken
-                },
-                streamToken = streamToken
+                displaySession = displaySession?.takeIf { it.matches(sessionStatusUpdates.value) }
             )
             val request = Request.Builder()
                 .url("$baseUrl/client-settings")

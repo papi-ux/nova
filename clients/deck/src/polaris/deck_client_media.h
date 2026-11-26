@@ -12,7 +12,7 @@ struct DeckMediaCounts {
 struct DeckClientMediaSample {
     qint64 atMs = 0;
     DeckMediaCounts counts;
-    QJsonObject displayPreview;
+    QJsonObject displayPreview{};
 };
 struct DeckClientMediaScope {
     QString appSession;
