@@ -1,8 +1,31 @@
 #include "runtime/deck_display_capabilities.h"
 #include <cmath>
+#include <QRegularExpression>
+#include <limits>
 #include "polaris/deck_stream_capabilities.h"
 
 namespace nova::deck::runtime {
+
+QJsonObject deckDisplayPreview(const DeckDeviceInfo& device, const QString& connector, QSize screenSize, qreal pixelRatio) {
+    // DRM and XRandR connector names distinguish the physical output. A compositor
+    // can also expose an opaque virtual desktop which says nothing about the panel.
+    static const QRegularExpression wired(R"(^(HDMI(-[AB])?|DP|DisplayPort|DVI(-[ADI])?|VGA)-?\d+(-\d+)*$)",
+        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression internal(R"(^(eDP|LVDS|DSI)-?\d+(-\d+)*$)", QRegularExpression::CaseInsensitiveOption);
+    QString output = "unknown";
+    if (wired.match(connector).hasMatch()) output = "external";
+    else if (device.frameMode) output = "virtual_screen";
+    else if (internal.match(connector).hasMatch()) output = device.deviceClass == "tv" ? "tv" : "builtin";
+    QJsonObject preview{{"device_class", device.deviceClass}, {"output", output}};
+    if (!device.model.isEmpty()) preview["model"] = device.model;
+    const auto width = screenSize.width() * pixelRatio, height = screenSize.height() * pixelRatio;
+    if (output != "unknown" && screenSize.width() > 0 && screenSize.height() > 0 && pixelRatio > 0 &&
+        width >= 1 && height >= 1 && width <= std::numeric_limits<int>::max() && height <= std::numeric_limits<int>::max()) {
+        preview["width"] = qRound(width);
+        preview["height"] = qRound(height);
+    }
+    return preview;
+}
 
 DeckDisplayCapabilities::DeckDisplayCapabilities(RefreshReader reader, QObject* parent)
     : QObject(parent), reader_(std::move(reader)) {
@@ -29,15 +52,24 @@ void DeckDisplayCapabilities::watchScreen() {
     screen_ = window_ ? window_->screen() : nullptr;
     if (screen_) {
         screenConnections_.push_back(connect(screen_, &QScreen::refreshRateChanged, this, [this] { refresh(); }));
+        screenConnections_.push_back(connect(screen_, &QScreen::geometryChanged, this, [this] { refresh(); }));
+        screenConnections_.push_back(connect(screen_, &QScreen::physicalDotsPerInchChanged, this, [this] { refresh(); }));
         screenConnections_.push_back(connect(screen_, &QObject::destroyed, this, [this] {
             screen_ = nullptr;
-            applyRate(0);
+            refresh();
         }));
     }
     refresh();
 }
 
-void DeckDisplayCapabilities::refresh() { applyRate(screen_ ? reader_(screen_) : 0); }
+void DeckDisplayCapabilities::refresh() {
+    applyRate(screen_ ? reader_(screen_) : 0);
+    const auto next = screen_ ? deckDisplayPreview(localDeckDeviceInfo(), screen_->name(), screen_->size(), screen_->devicePixelRatio()) : QJsonObject{};
+    if (next != preview_) {
+        preview_ = next;
+        emit displayPreviewChanged(preview_);
+    }
+}
 
 void DeckDisplayCapabilities::applyRate(double rate) {
     const bool known = std::isfinite(rate) && rate > 0 && rate <= 1000;

@@ -1,5 +1,6 @@
 #pragma once
 #include <QByteArray>
+#include <QJsonObject>
 #include <QString>
 #include <cstdint>
 #include <optional>
@@ -8,7 +9,11 @@ struct DeckMediaCounts {
     std::uint64_t expected = 0, received = 0, lost = 0, decoderGeneration = 0;
     qint64 lastFrameAtMs = 0;
 };
-struct DeckClientMediaSample { qint64 atMs = 0; DeckMediaCounts counts; };
+struct DeckClientMediaSample {
+    qint64 atMs = 0;
+    DeckMediaCounts counts;
+    QJsonObject displayPreview;
+};
 struct DeckClientMediaScope {
     QString appSession;
     qint64 generation = 0;

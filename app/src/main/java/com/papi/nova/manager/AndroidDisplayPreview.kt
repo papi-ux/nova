@@ -62,8 +62,8 @@ internal object AndroidDisplayPreview {
 
     private fun output(device: Device, panel: Panel?): String = when {
         panel == null -> "unknown"
-        device.deviceClass == "tv" && panel.id == Display.DEFAULT_DISPLAY -> "tv"
         panel.connection == Connection.EXTERNAL -> "external"
+        device.deviceClass == "tv" && panel.id == Display.DEFAULT_DISPLAY -> "tv"
         device.thor && panel.id == Display.DEFAULT_DISPLAY -> "upper"
         // Stock Thor Android 13 exposes its lower 1240x1080 panel as display 4 even
         // when it supplies no sink metadata. Other non-default displays can be docks.

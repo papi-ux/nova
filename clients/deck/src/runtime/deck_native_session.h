@@ -63,6 +63,7 @@ public:
         std::shared_ptr<const std::atomic<std::uint64_t>> cpuUploads = {});
     // GUI-thread binding; the reader itself must be safe on the session worker.
     bool setDisplayRateLimitReader(std::function<int()> reader);
+    void setDisplayPreview(const QJsonObject& preview);
     void updateController(stream::DeckControllerState state, bool connected);
     void updatePlayerController(unsigned player, stream::DeckControllerState state, bool connected);
     // Raw oriented input; membership and gameplay use the same stream snapshot.
@@ -193,6 +194,7 @@ private:
     std::shared_ptr<const std::atomic<std::uint64_t>> presentationCpuUploads_;
     std::unique_ptr<DeckFrameDelivery> frameDelivery_;
     std::function<int()> displayRateLimit_ = [] { return 60; };
+    QJsonObject displayPreview_;
 };
 
 } // namespace nova::deck::runtime

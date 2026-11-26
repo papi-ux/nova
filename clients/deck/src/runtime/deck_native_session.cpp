@@ -65,6 +65,7 @@ struct DeckNativeSessionController::Shared final : DeckQtQuickRhiPresentationSin
     QVariantMap state;
     bool pyrowaveSupportRefused = false; // one GUI-poll notification, mutex-protected
     std::optional<DeckHudSample> hud;
+    QJsonObject displayPreview;
     QVariantMap hostHud = DeckHudHostReducer::unavailable();
     // Called only under mutex. Cleared before the owning worker destroys the observer.
     std::function<bool(bool)> setTuning;
@@ -257,6 +258,14 @@ bool DeckNativeSessionController::setDisplayRateLimitReader(std::function<int()>
     return true;
 }
 
+void DeckNativeSessionController::setDisplayPreview(const QJsonObject& preview) {
+    displayPreview_ = preview;
+    if (shared_) {
+        const std::lock_guard lock(shared_->mutex);
+        shared_->displayPreview = preview;
+    }
+}
+
 bool DeckNativeSessionController::setTargetResolver(DeckNativeTargetResolver resolver) {
     if (busy()) return false;
     resolver_ = std::move(resolver);
@@ -440,6 +449,7 @@ bool DeckNativeSessionController::startRequest(const QString& hostId, const QStr
     resumeTicket_.reset();
     endMomentRun();
     shared_ = std::make_shared<Shared>();
+    shared_->displayPreview = displayPreview_;
     ++runGeneration_; // invalidates every open baseline confirmation, even for the same game
     runHostId_ = hostId; runGameId_ = gameId;
     recapSpan_.reset(); setStreamRecap({});
@@ -1235,10 +1245,13 @@ void DeckNativeSessionController::run(const std::shared_ptr<Shared>& shared,
                 const auto renderer = producer.rendererLifecycle();
                 DeckHudSample sample;
                 sample.atMs = lastHudSample;
-                const polaris::DeckClientMediaSample media{polaris::clientMediaMonotonicMs(), renderer.media};
+                polaris::DeckClientMediaSample media{polaris::clientMediaMonotonicMs(), renderer.media};
                 if (polaris::freshClientMedia(media, media.atMs)) {
                     sample.media = media;
-                    if (hostObserver) hostObserver->submitClientMedia(media);
+                    if (hostObserver) {
+                        { const std::lock_guard lock(shared->mutex); media.displayPreview = shared->displayPreview; }
+                        hostObserver->submitClientMedia(media);
+                    }
                 }
                 sample.incoming = renderer.incomingFrames; sample.bytes = renderer.videoBytes;
                 sample.decoded = std::max(0, renderer.decodedHardwareFrames);

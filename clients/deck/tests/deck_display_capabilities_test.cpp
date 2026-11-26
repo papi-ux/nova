@@ -10,7 +10,31 @@ using namespace nova::deck::runtime;
 namespace { void require(bool ok, const char* message) { if (!ok) { std::cerr << message << '\n'; std::exit(1); } } }
 
 int main(int argc, char** argv) {
+    // Frame's existing 2D launcher mode also works with an opaque compositor output name.
+    qputenv("NOVA_DECK_FRAME_V4L2", "1");
     QGuiApplication app(argc, argv);
+    const auto deck = deckDeviceInfo("Valve", "Galileo", 0, {}, false);
+    const auto laptop = deckDeviceInfo("Framework", "Laptop 13", 10, {}, false);
+    const auto desktop = deckDeviceInfo("", "System Product Name", 3, {}, false);
+    const auto frame = deckDeviceInfo("", "", 0, "headset", true);
+    const auto tv = deckDeviceInfo("", "Fixture TV", 0, "television", false);
+    require(deck.steamDeck && deck.deviceClass == "handheld" && deck.model == "Galileo", "Valve product identity lost");
+    require(!deckDeviceInfo("Other", "Galileo", 0, {}, false).steamDeck, "unidentified Galileo counted as a Deck");
+    require(laptop.deviceClass == "laptop" && desktop.deviceClass == "desktop" && desktop.model.isEmpty(), "chassis and model conflated");
+    const auto builtIn = deckDisplayPreview(deck, "eDP-1", {800, 500}, 1.6);
+    require(builtIn == QJsonObject{{"device_class", "handheld"}, {"output", "builtin"}, {"model", "Galileo"},
+        {"width", 1280}, {"height", 800}}, "scaled Deck display lost its actual pixels");
+    const auto external = deckDisplayPreview(laptop, "HDMI-A-1", {1080, 1920}, 1);
+    require(external == QJsonObject{{"device_class", "laptop"}, {"model", "Laptop 13"}, {"output", "external"},
+        {"width", 1080}, {"height", 1920}}, "rotated external display became the laptop panel or a TV");
+    require(deckDisplayPreview(desktop, "DP-2-1", {0, 1080}, 1) == QJsonObject{{"device_class", "desktop"}, {"output", "external"}},
+        "missing panel size was invented");
+    require(deckDisplayPreview(tv, "DSI-1", {}, 0).value("output") == "tv", "explicit television chassis and internal screen lost");
+    require(deckDisplayPreview(tv, "HDMI-0", {}, 1).value("output") == "external", "TV chassis swallowed external output");
+    require(deckDisplayPreview(frame, "gamescope", {1920, 1080}, 1).value("output") == "virtual_screen", "Frame 2D screen lost");
+    require(deckDisplayPreview(frame, "HDMI-A-2", {}, 0).value("output") == "external", "wired Frame output lost");
+    const auto opaque = deckDisplayPreview(deckDeviceInfo("", "", 0, {}, false), "XWAYLAND0", {1920, 1080}, 1);
+    require(opaque == QJsonObject{{"device_class", "unknown"}, {"output", "unknown"}}, "synthetic screen became a physical panel");
     double reported = 90;
     std::function<int()> retained;
     {
@@ -18,7 +42,13 @@ int main(int argc, char** argv) {
         retained = display.rateLimitReader();
         require(retained() == 60 && !display.state().value("known").toBool(), "missing window inferred a fast display");
         auto window = std::make_unique<QWindow>();
+        QJsonObject published;
+        QObject::connect(&display, &DeckDisplayCapabilities::displayPreviewChanged, [&](const QJsonObject& preview) { published = preview; });
         display.watchWindow(window.get());
+        const auto screen = window->screen();
+        const auto expected = deckDisplayPreview(localDeckDeviceInfo(), screen->name(), screen->size(), screen->devicePixelRatio());
+        require(published == expected && published.value("width").toInt() == qRound(screen->size().width() * screen->devicePixelRatio()),
+            "active QWindow screen geometry did not reach the preview");
         require(retained() == 90 && display.state().value("refreshHz") == 90, "active window rate not read");
         int changes = 0;
         QObject::connect(&display, &DeckDisplayCapabilities::stateChanged, [&] { ++changes; });
@@ -39,6 +69,7 @@ int main(int argc, char** argv) {
         reported = 90;
         display.refresh();
         window.reset();
+        require(published.isEmpty() && display.displayPreview().isEmpty(), "destroyed window retained a display reading");
         require(!display.state().value("known").toBool() && retained() == 60, "removed window retained high FPS authority");
         QWindow replacement;
         display.watchWindow(&replacement);

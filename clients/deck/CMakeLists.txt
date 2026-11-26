@@ -120,6 +120,7 @@ add_library(nova_deck_core STATIC
     src/runtime/deck_game_shortcuts.cpp
     src/runtime/deck_game_tools.cpp
     src/runtime/deck_play_settings.cpp
+    src/runtime/deck_device_info.cpp
     src/runtime/deck_display_capabilities.cpp
     src/runtime/deck_frame_delivery.cpp
     src/runtime/deck_source_clock_mapper.cpp

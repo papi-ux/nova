@@ -1,4 +1,5 @@
 #include "runtime/deck_input_hub.h"
+#include "runtime/deck_device_info.h"
 #include "runtime/deck_input_device_policy.h"
 #include "runtime/deck_ui_navigation.h"
 #include "runtime/deck_native_session.h"
@@ -27,10 +28,7 @@ QString smallFile(const QString& path) {
     return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.read(256)).trimmed() : QString{};
 }
 bool isDeck() {
-    const auto vendor = smallFile(QStringLiteral("/sys/class/dmi/id/sys_vendor"));
-    const auto product = smallFile(QStringLiteral("/sys/class/dmi/id/product_name"));
-    return vendor.contains(QStringLiteral("Valve"), Qt::CaseInsensitive) &&
-        (product == "Jupiter" || product == "Galileo" || product.contains("Steam Deck", Qt::CaseInsensitive));
+    return localDeckDeviceInfo().steamDeck;
 }
 }
 

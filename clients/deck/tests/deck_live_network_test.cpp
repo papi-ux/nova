@@ -1493,7 +1493,22 @@ void testClientMediaNeverReplays() {
         require(body.size() == 3 && body.value("app_session_id") == "fixture-session" && body.value("session_generation") == 41 &&
             body.value("sample").toObject().value("frames_lost") == 2);
     }
-    https.redirectLocation.clear(); https.dropReply = true;
+    https.redirectLocation.clear();
+    https.handler = [](const QUrl& url) -> std::pair<int, QByteArray> {
+        require(url.path() == "/polaris/v1/session/telemetry" && !url.hasQuery());
+        return {200, R"({"status":true})"};
+    };
+    auto screenSample = makeSample();
+    const auto original = QJsonDocument::fromJson(*clientMediaBody(screenSample, scope)).object();
+    screenSample.displayPreview = {{"device_class", "laptop"}, {"model", "Laptop 13"}, {"output", "external"},
+        {"width", 1080}, {"height", 1920}};
+    const int beforePreview = https.requests;
+    require(transport.uploadClientMedia(screenSample, scope).ok() && https.requests == beforePreview + 1 && https.methods.back() == "POST");
+    auto received = QJsonDocument::fromJson(https.bodies.back()).object();
+    std::cout << "Qt before " << QJsonDocument(original).toJson(QJsonDocument::Compact).toStdString() << '\n'
+              << "Qt after " << https.bodies.back().toStdString() << '\n';
+    require(received.take("display_preview").toObject() == screenSample.displayPreview && received == original);
+    https.dropReply = true;
     int before = https.requests; require(!transport.uploadClientMedia(makeSample(), scope).ok() && https.requests == before + 1);
     https.dropReply = false; before = https.requests;
     auto bad = makeSample(); bad.counts.lost = 0;

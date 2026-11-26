@@ -28,8 +28,10 @@ std::optional<QByteArray> clientMediaBody(const DeckClientMediaSample& sample, c
         scope.appSession.isEmpty() || scope.appSession.size() > 512 || scope.appSession.trimmed() != scope.appSession) return {};
     for (auto c : scope.appSession) if (c.unicode() < 32 || c.unicode() == 127) return {};
     const auto& c = sample.counts;
-    return QJsonDocument(QJsonObject{{"app_session_id", scope.appSession}, {"session_generation", scope.generation},
+    QJsonObject body{{"app_session_id", scope.appSession}, {"session_generation", scope.generation},
         {"sample", QJsonObject{{"monotonic_timestamp_ms", sample.atMs}, {"decoder_generation", qint64(c.decoderGeneration)},
-            {"frames_expected", qint64(c.expected)}, {"frames_received", qint64(c.received)}, {"frames_lost", qint64(c.lost)}}}}).toJson(QJsonDocument::Compact);
+            {"frames_expected", qint64(c.expected)}, {"frames_received", qint64(c.received)}, {"frames_lost", qint64(c.lost)}}}};
+    if (!sample.displayPreview.isEmpty()) body["display_preview"] = sample.displayPreview;
+    return QJsonDocument(body).toJson(QJsonDocument::Compact);
 }
 }
