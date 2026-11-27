@@ -27,8 +27,7 @@ class HonestLabelsSourceGuardTest {
 
         assertTrue(
             "Quick Keys is the last panel now, so the subtitle names what the page is for",
-            strings.contains("<string name=\"nova_quick_menu_headless_subtitle\">Session controls for Private Stream</string>") &&
-                strings.contains("<string name=\"nova_quick_menu_virtual_subtitle\">Session controls for virtual display streaming</string>")
+            strings.contains("<string name=\"nova_quick_menu_session_mode_subtitle\">Session controls for %1\$s</string>")
         )
         assertFalse(
             "no Command Center subtitle leads with Quick keys",
