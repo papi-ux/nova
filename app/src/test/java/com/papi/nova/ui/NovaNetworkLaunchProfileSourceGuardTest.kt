@@ -58,6 +58,8 @@ class NovaNetworkLaunchProfileSourceGuardTest {
         assertTrue("fetch, re-check, fence, then plan for the shown profile",
             fetch >= 0 && revalidate > fetch && fence > revalidate && choice > fence && ask > choice)
         assertTrue(optimization.contains("preflightChoice?.profileUuid?.let {"))
+        assertTrue("the host must receive the selected preset's display intent",
+            optimization.contains("displayLocked = LaunchProfilePreferences.locksDisplay(preflightChoice?.profileUuid, preference)"))
         val publish = optimization.indexOf("optimizationState = nextOptimizationState")
         val stamped = optimization.indexOf("if (launchCanReplay) preflightedLaunchChoice = preflightChoice")
         assertTrue("only a published, replayable preflight records its profile",

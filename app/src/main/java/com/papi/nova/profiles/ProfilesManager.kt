@@ -213,8 +213,14 @@ class ProfilesManager private constructor() {
      */
     fun getOverlayingSharedPreferences(context: Context, launchProfileUuid: String?): SharedPreferences {
         val base = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
-        val options = launchOverlay(launchProfileUuid)?.second ?: return base
-        return OverlaySharedPreferences(base, options)
+        val (profile, options) = launchOverlay(launchProfileUuid) ?: return base
+        // Reading Classic settings can migrate legacy keys. A one-launch migration belongs
+        // to this snapshot, including any later reads in the same preference pass.
+        return if (profile.getUuid().toString().equals(launchProfileUuid, ignoreCase = true)) {
+            com.papi.nova.EditProfileActivity.InMemorySharedPreferences(base.all + options)
+        } else {
+            OverlaySharedPreferences(base, options)
+        }
     }
 
     /** The exact same overlay selects values and their descriptive source. No settings are changed. */

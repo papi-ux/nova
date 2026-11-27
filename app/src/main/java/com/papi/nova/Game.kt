@@ -41,6 +41,7 @@ import com.papi.nova.nvstream.input.KeyboardPacket
 import com.papi.nova.nvstream.input.MouseButtonPacket
 import com.papi.nova.nvstream.jni.MoonBridge
 import com.papi.nova.preferences.GlPreferences
+import com.papi.nova.network.LaunchProfilePreferences
 import com.papi.nova.preferences.PreferenceConfiguration
 import com.papi.nova.profiles.ProfilesManager
 import com.papi.nova.runtime.BackgroundResumePolicy
@@ -3047,6 +3048,7 @@ appId.toString(),
 appName.orEmpty(),
 com.papi.nova.utils.DeviceUtils.getModel(),
 launchProfilePreference,
+launchProfileUuid.orEmpty(),
 launchOptimizationJson.orEmpty(),
 streamMode,
 encoderBackend,
@@ -3254,6 +3256,7 @@ val sdrResolutionPin = wantsPyroWaveSdrForLaunch() && runCatching {
     NovaLaunchStreamOverride.hasExplicitResolutionOverride(launchOptimizationJson?.let(::JSONObject), requestedWidth, requestedHeight)
 }.getOrDefault(false)
 val explicitDisplayLock = displayLocked || sdrResolutionPin ||
+LaunchProfilePreferences.locksDisplay(launchProfileUuid, preference) ||
 (explicitFpsOverride && !preference.equals("high_fps", ignoreCase = true))
 val callerRequest = com.papi.nova.manager.LaunchOptimizationRequestEnvelope(
 width = requestedWidth,

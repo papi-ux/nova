@@ -183,7 +183,7 @@ class PreferenceConfiguration {
         const val CUSTOM_REFRESH_RATE_PREF_STRING = "custom_refresh_rate"
         const val CUSTOM_RESOLUTION_PREF_STRING = "edit_diy_w_h"
 
-        private const val LEGACY_RES_FPS_PREF_STRING = "list_resolution_fps"
+        internal const val LEGACY_RES_FPS_PREF_STRING = "list_resolution_fps"
         private const val LEGACY_ENABLE_51_SURROUND_PREF_STRING = "checkbox_51_surround"
         private const val LEGACY_STRETCH_PREF_STRING = "checkbox_stretch_video"
         private const val LEGACY_ENFORCE_REFRESH_RATE_STRING = "checkbox_enforce_refresh_rate"

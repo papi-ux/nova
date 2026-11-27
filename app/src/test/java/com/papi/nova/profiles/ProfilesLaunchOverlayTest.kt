@@ -6,6 +6,7 @@ import android.view.Display
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import com.papi.nova.Game
+import com.papi.nova.network.LaunchProfilePreferences
 import com.papi.nova.nvstream.http.NvApp
 import com.papi.nova.preferences.PreferenceConfiguration
 import com.papi.nova.utils.ServerHelper
@@ -15,6 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,6 +67,46 @@ class ProfilesLaunchOverlayTest {
 
     private fun profile(name: String, options: Map<String, Any>) =
         SettingsProfile(UUID.randomUUID(), name, 1L, 1L, options)
+
+    @Test
+    fun readingALegacyOneLaunchModeLeavesTheSavedDeviceModeIntact() {
+        val base = PreferenceManager.getDefaultSharedPreferences(context)
+        base.edit().putString("list_resolution", "1920x1080").putString("list_fps", "120").commit()
+        val legacy = profile("720p", mapOf("list_resolution_fps" to "720p60"))
+        manager.add(legacy)
+        val before = base.all.toMap()
+
+        val oneLaunch = LaunchProfilePreferences.read(context, legacy.getUuid().toString())
+        assertEquals(1280, oneLaunch.width)
+        assertEquals(720, oneLaunch.height)
+        assertEquals(60f, oneLaunch.fps, 0f)
+        assertEquals(before, base.all)
+        assertSame(active, manager.getActive())
+        val next = LaunchProfilePreferences.read(context, null)
+        assertEquals(1920, next.width)
+        assertEquals(1080, next.height)
+        assertEquals(120f, next.fps, 0f)
+    }
+
+    @Test
+    fun aNamedPictureModeLocksOnlyItsLaunchAndKeepsStabilityUnderHostControl() {
+        val custom = profile("720p", mapOf("list_resolution" to "1280x720", "list_fps" to "60"))
+        val generated = profile("Saver", mapOf("nova_picture_tier" to "saver", "video_format" to "auto"))
+        manager.add(custom)
+        manager.add(generated)
+        for (picture in listOf(custom, generated)) {
+            val uuid = picture.getUuid().toString()
+            for (tuning in listOf("auto", "quality", "high_fps")) {
+                assertTrue(LaunchProfilePreferences.locksDisplay(uuid, tuning))
+            }
+            assertFalse(LaunchProfilePreferences.locksDisplay(uuid, "stability"))
+        }
+        // A codec-only preset, a deleted preset and Automatic without a matching rule.
+        assertFalse(LaunchProfilePreferences.locksDisplay(travel.getUuid().toString(), "auto"))
+        assertFalse(LaunchProfilePreferences.locksDisplay(UUID.randomUUID().toString(), "auto"))
+        assertFalse(LaunchProfilePreferences.locksDisplay(null, "auto"))
+        assertSame(active, manager.getActive())
+    }
 
     @Test
     fun theLaunchProfileOverlaysWithoutChangingTheActiveOne() {

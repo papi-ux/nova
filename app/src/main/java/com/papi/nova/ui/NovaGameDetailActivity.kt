@@ -98,6 +98,7 @@ import com.papi.nova.shared.polaris.model.PolarisGame
 import com.papi.nova.manager.PolarisProfileSync
 import com.papi.nova.manager.StreamSyncManager
 import com.papi.nova.preferences.NovaDisplayFpsCapability
+import com.papi.nova.network.LaunchProfilePreferences
 import com.papi.nova.preferences.PreferenceConfiguration
 import com.papi.nova.ui.compose.LocalNovaComposeColors
 import com.papi.nova.ui.compose.LocalNovaLibrarySurfaces
@@ -674,7 +675,7 @@ class NovaGameDetailActivity : NovaActivity() {
     }
 
     private fun launchPlanPreferences(): PreferenceConfiguration =
-        com.papi.nova.network.LaunchProfilePreferences.read(this, displayedLaunchChoice?.profileUuid)
+        LaunchProfilePreferences.read(this, displayedLaunchChoice?.profileUuid)
 
     /** Play Setup's Host connection fact: informational, never a fault or a bitrate decision. */
     private fun hostConnectionFacts(): List<NovaPlaySetupFact> {
@@ -1506,6 +1507,7 @@ class NovaGameDetailActivity : NovaActivity() {
                             width = spaceRequest?.width ?: launchPrefs.width,
                             height = spaceRequest?.height ?: launchPrefs.height,
                             fps = spaceRequest?.fps ?: launchPrefs.fps,
+                            displayLocked = LaunchProfilePreferences.locksDisplay(preflightChoice?.profileUuid, preference),
                             bitrateKbps = if (metered) launchPrefs.meteredBitrate else launchPrefs.bitrate,
                             bitrateLocked = com.papi.nova.manager.NovaTierLaunchPolicy.bitrateLocked(effectiveCodec(), spaceGame != null, metered),
                             hdr = launchPrefs.enableHdr,
