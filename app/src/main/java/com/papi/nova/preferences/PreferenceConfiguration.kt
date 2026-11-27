@@ -764,7 +764,8 @@ class PreferenceConfiguration {
                 NovaSettingsMigration.apply(context)
             }
 
-            val prefs = sharedPrefs ?: ProfilesManager.getInstance().getOverlayingSharedPreferences(context)
+            val prefs = sharedPrefs?.let(ProfilesManager::configurationRead)
+                ?: ProfilesManager.getInstance().getOverlayingSharedPreferences(context)
             val config = PreferenceConfiguration()
 
             if (prefs.contains(LEGACY_ENABLE_51_SURROUND_PREF_STRING)) {

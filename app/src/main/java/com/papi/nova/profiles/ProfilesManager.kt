@@ -214,13 +214,7 @@ class ProfilesManager private constructor() {
     fun getOverlayingSharedPreferences(context: Context, launchProfileUuid: String?): SharedPreferences {
         val base = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
         val (profile, options) = launchOverlay(launchProfileUuid) ?: return base
-        // Reading Classic settings can migrate legacy keys. A one-launch migration belongs
-        // to this snapshot, including any later reads in the same preference pass.
-        return if (profile.getUuid().toString().equals(launchProfileUuid, ignoreCase = true)) {
-            com.papi.nova.EditProfileActivity.InMemorySharedPreferences(base.all + options)
-        } else {
-            OverlaySharedPreferences(base, options)
-        }
+        return OverlaySharedPreferences(base, options, profile === getProfile(launchProfileUuid))
     }
 
     /** The exact same overlay selects values and their descriptive source. No settings are changed. */
@@ -252,6 +246,7 @@ class ProfilesManager private constructor() {
     private class OverlaySharedPreferences(
         private val base: SharedPreferences,
         private val patch: Map<String, Any>,
+        val oneLaunch: Boolean,
     ) : SharedPreferences {
         override fun getAll(): MutableMap<String, *> {
             val combined: MutableMap<String, Any?> = LinkedHashMap(base.all)
@@ -306,6 +301,12 @@ class ProfilesManager private constructor() {
     }
 
     companion object {
+        /** Classic configuration reads can migrate keys. Keep these edits local to a one-launch read. */
+        internal fun configurationRead(preferences: SharedPreferences): SharedPreferences =
+            if (preferences is OverlaySharedPreferences && preferences.oneLaunch)
+                com.papi.nova.EditProfileActivity.InMemorySharedPreferences(preferences.all)
+            else preferences
+
         private const val PROFILES_DIR = "profiles"
         private const val PROFILES_FILE = "profiles.json"
 
