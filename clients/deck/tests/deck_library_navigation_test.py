@@ -684,7 +684,7 @@ def focus_game_play(wait, keys):
     wait(lambda s: s.get("focus") == "game-detail-play")
 
 
-def stream_plan_navigation(wait, keys, state, fixtures, save_capture, window, settle):
+def stream_plan_navigation(wait, keys, state, fixtures, save_capture, window, settle, pyrowave_built):
     host = fixtures["a"]
 
     def review():
@@ -710,9 +710,17 @@ def stream_plan_navigation(wait, keys, state, fixtures, save_capture, window, se
     review()
     plan = state()["playSetup"]["streamPlan"]
     assert state()["playSetup"]["playEnabled"], "capture refusal disabled ordinary H.264"
-    for codec in plan["codecs"]:
-        if codec["videoCodec"] == "pyrowave":
-            assert codec["detail"] == capture_words, "standalone lost the PC's exact PyroWave refusal"
+    codecs = {choice["videoCodec"]: choice for choice in plan["codecs"]}
+    assert "pyrowave" in codecs, "standalone hid the PyroWave choice"
+    pyro = codecs["pyrowave"]
+    assert pyro["label"] == "PyroWave · Unavailable", pyro
+    if pyrowave_built:
+        assert pyro["detail"] == capture_words, "standalone lost the PC's exact PyroWave refusal"
+    else:
+        assert pyro["available"] is False, pyro
+        assert pyro["detail"] == "This Nova build does not include PyroWave. Install the standard Nova Linux package or choose another codec.", pyro
+    for key, label in (("auto", "Auto"), ("h264", "H.264"), ("hevc", "HEVC")):
+        assert codecs[key]["label"] == label and codecs[key].get("available", True), codecs[key]
     assert [rate["fps"] for rate in plan["rates"]] == [30, 60], "host rate became unsupported client rate"
     assert plan["videoLabel"] == "H.264 · SDR" and plan["resolutions"][-1]["recommended"], "effective format/recommendation missing"
     resolution()
@@ -1997,6 +2005,7 @@ def main():
     parser.add_argument("--readability", action="store_true")
     parser.add_argument("--launch-modes", action="store_true")
     parser.add_argument("--stream-plan", action="store_true")
+    parser.add_argument("--pyrowave-build", choices=("on", "off"), default="off", help="PyroWave build option for the stream plan test")
     parser.add_argument("--audio-settings", action="store_true")
     parser.add_argument("--appearance", action="store_true")
     parser.add_argument("--host-power", action="store_true")
@@ -2488,7 +2497,7 @@ def main():
                                           lambda: wait_for_ui_observations(observation, app))
             elif args.stream_plan:
                 stream_plan_navigation(wait, keys, state, fixtures, save_capture, window,
-                                       lambda: wait_for_ui_observations(observation, app))
+                                       lambda: wait_for_ui_observations(observation, app), args.pyrowave_build == "on")
             elif args.launch_modes:
                 launch_mode_navigation(wait, keys, state, fixtures, save_capture, window,
                                        lambda: wait_for_ui_observations(observation, app))

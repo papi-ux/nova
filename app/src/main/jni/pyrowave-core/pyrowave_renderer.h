@@ -97,7 +97,6 @@ namespace nova_vk {
     void destroy();
 
   private:
-    bool create_surface(ANativeWindow *window);
     bool create_swapchain();
     bool create_render_pass();
     bool create_planes();

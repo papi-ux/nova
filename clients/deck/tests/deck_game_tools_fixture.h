@@ -4,11 +4,16 @@
 #include <QDateTime>
 
 namespace game_tools_fixture {
-inline std::string settings() {
+inline std::string settings(bool longExplanation = false) {
     auto o = host_settings_fixture::settings(); auto caps = o["capabilities"].toObject();
     caps["session_encoder_override"] = true;
     caps["encoders"] = QJsonArray{QJsonObject{{"value","vaapi"},{"label","AMD / VA-API"},{"available",true},{"fallback_allowed",false},{"reason","Use the host's AMD encoder."}},
         QJsonObject{{"value","nvenc"},{"label","NVIDIA NVENC"},{"available",false}}};
+    if (longExplanation) {
+        auto modes = caps["modes"].toArray();
+        modes.append(QJsonObject{{"value", "host_virtual_display"}, {"available", false}, {"reason", QString(403, 'x')}});
+        caps["modes"] = modes;
+    }
     o["capabilities"] = caps; return host_settings_fixture::json(o);
 }
 inline std::string plan() {
@@ -23,6 +28,18 @@ inline QJsonObject launchPlan(const QString& game = "game") {
     result["topology_resolution"] = QJsonObject{{"requested", "headless_stream"}, {"resolved", "headless_stream"},
         {"app_uuid", game}, {"locked", true}, {"normalized", false}, {"source", "client_launch_request"}, {"reason_code", "explicit_topology_lock"}};
     result["encoder_resolution"] = QJsonObject{{"resolved", "vaapi"}, {"locked", true}};
+    return result;
+}
+inline QJsonObject pyrowaveProfilePlan(const QString& game = "game") {
+    auto result = launchPlan(game);
+    auto profile = result["resolved_profile"].toObject();
+    auto fields = profile["fields"].toObject();
+    fields["hdr"] = QJsonObject{{"value", true}, {"source", "client_profile"}, {"reason_code", "client_profile_hdr_lock"},
+        {"locked", true}, {"normalized", false}};
+    profile["fields"] = fields;
+    result["resolved_profile"] = profile;
+    result["hdr_expectation"] = QJsonObject{{"state", "unavailable"}, {"reason_code", "headless_hdr_unavailable"},
+        {"message", "Private Stream captures a compositor output that does not report HDR, so it streams SDR."}};
     return result;
 }
 inline QString token(int index = 0) { return QString(31, 'a') + QString::number(index); }
@@ -43,6 +60,8 @@ struct Host {
     // The host's Steam launch sentence (Polaris #586). Change it only while the tools are idle.
     std::string steamReason = "Steam may ask you to choose a launch option on your PC.";
     QVariantMap advice;
+    bool profileRequestsHdr = false;
+    bool longModeExplanation = false;
     std::atomic<int> adviceRequests{0};
     nova::deck::runtime::DeckGameToolsResolver resolver() {
         return [this]() -> std::optional<nova::deck::runtime::DeckGameToolsTarget> {
@@ -53,13 +72,14 @@ struct Host {
                     while (hold && !cancelled()) QThread::msleep(1);
                     if (cancelled()) return DeckPolarisResult<QVariantMap>{};
                     if (action == "bitrateAdvice") { ++adviceRequests; return advice.isEmpty() ? DeckPolarisResult<QVariantMap>{} : ok(advice); }
-                    if (action == "plan") ++planRequests;
+                    if (action == "plan" || action == "pyrowaveProfilePlan") ++planRequests;
                     if (action == "apply" || action == "reset" || action == "refreshArt" || action == "steam") {
                         ++writes;
                         if (lost) return DeckPolarisResult<QVariantMap>{DeckPolarisRequestStatus::Timeout,0,{}, {}};
                         if (action == "steam") steam = values.value("mode").toString();
                     }
-                    const auto json = action == "settings" ? settings() : action == "plan" ? plan() : action == "search" ? search()
+                    const auto json = action == "settings" ? settings(longModeExplanation) : action == "pyrowaveProfilePlan" && profileRequestsHdr
+                        ? host_settings_fixture::json(pyrowaveProfilePlan(game)) : action == "plan" || action == "pyrowaveProfilePlan" ? plan() : action == "search" ? search()
                         : action == "choices" ? choices(values.value("kind").toString(), expired) : action == "steam" ? std::string{"{\"status\":true}"}
                         : std::string{"{\"status\":true,\"artwork\":{\"revision\":\"2\"}}"};
                     const auto parsed = gameToolReply(game, action, values, json);

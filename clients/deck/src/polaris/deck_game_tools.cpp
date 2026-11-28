@@ -79,13 +79,18 @@ std::optional<DeckGameToolRequest> gameToolRequest(const QString& game, const QS
         const auto mode = v.value("mode").toString(); if (mode != "direct" && mode != "big-picture") return {};
         r.path = (base + "/steam-launch-mode").toStdString(); r.method = "POST";
         body = {{"game_id", game}, {"mode", mode}};
-    } else if (action == "plan") {
+    } else if (action == "plan" || action == "pyrowaveProfilePlan") {
         const auto preset = v.value("profilePreference", "auto").toString(), encoder = v.value("encoderBackend").toString();
         if (!QStringList{"auto", "quality", "high_fps", "stability"}.contains(preset) || !validEncoderChoice(encoder)) return {};
         const auto w = v.value("width").toInt(), h = v.value("height").toInt(), fps = v.value("fps").toInt(), rate = v.value("bitrateKbps").toInt();
         if (!supportedDeckResolution(w, h) || !supportedDeckProfileRate(fps) || !supportedDeckProfileBitrate(rate)) return {};
         QString path = "/polaris/v1/optimize?device=steam_deck&game=" + game + "&preference=" + preset +
-            QString("&width=%1&height=%2&fps=%3&display_locked=1&bitrate_kbps=%4&bitrate_locked=1&hdr=0&client_max_fps=%3").arg(w).arg(h).arg(fps).arg(rate);
+            QString("&width=%1&height=%2&fps=%3&display_locked=1&bitrate_kbps=%4&bitrate_locked=1&client_max_fps=%3").arg(w).arg(h).arg(fps).arg(rate);
+        // Preview the paired profile before imposing the receiver's SDR lock. The
+        // launch worker separately requests the exact SDR plan as before.
+        if (action == "pyrowaveProfilePlan" && v.value("videoCodec") != "pyrowave") return {};
+        if (v.value("videoCodec") == "pyrowave") path += "&codec=pyrowave";
+        if (action == "plan") path += "&hdr=0";
         if (!encoder.isEmpty()) path += "&encoder=" + encoder;
         const auto mode = v.value("launchMode", "default").toString();
         if (mode != "default") { if (!isSessionLaunchMode(mode.toStdString())) return {}; path += "&mode=" + mode + "&topology_locked=1"; }
@@ -140,7 +145,7 @@ std::optional<QVariantMap> gameToolReply(const QString& game, const QString& act
             if (entries.size() == 24) break;
         }
         result["choices"] = entries;
-    } else if (action == "plan") {
+    } else if (action == "plan" || action == "pyrowaveProfilePlan") {
         const auto p = o.value(v1::optimization::resolved_profile).toObject();
         if (o.value(v1::optimization::source) != "deterministic_preset_v1" || p.value("policy_version") != QJsonValue(1) || !p.value("fields").isObject()) return {};
         QVariantList fields;
@@ -176,14 +181,27 @@ std::optional<QVariantMap> gameToolReply(const QString& game, const QString& act
         const auto requested = v.value("launchMode", "default").toString();
         const auto encoder = v.value("encoderBackend").toString();
         const auto resolvedEncoder = o.value(v1::optimization::encoder_resolution).toObject();
-        if (gameToolRequest(game, "plan", v) && (isSessionLaunchMode(resolved.toStdString()) || resolved == "headless_dongle") &&
+        const bool matches = gameToolRequest(game, action, v) && (isSessionLaunchMode(resolved.toStdString()) || resolved == "headless_dongle") &&
             topology.value(v1::optimization_topology_resolution::app_uuid) == game && topology.value(v1::optimization_topology_resolution::locked).isBool() && topology.value(v1::optimization_topology_resolution::normalized).isBool() &&
             !bounded(topology.value(v1::optimization_topology_resolution::source), 80).isEmpty() && !bounded(topology.value(v1::optimization_topology_resolution::reason_code), 128).isEmpty() &&
             (requested == "default" || (resolved == requested && topology.value(v1::optimization_topology_resolution::requested) == requested && topology.value(v1::optimization_topology_resolution::locked) == QJsonValue(true))) &&
             width.toInt() == v.value("width").toInt() && height.toInt() == v.value("height").toInt() &&
-            fps.toDouble() == v.value("fps").toInt() && bitrate.toInt() == v.value("bitrateKbps").toInt() && field("hdr") == QJsonValue(false) &&
-            (encoder.isEmpty() || (resolvedEncoder.value(v1::optimization_encoder_resolution::resolved) == encoder && resolvedEncoder.value(v1::optimization_encoder_resolution::locked) == QJsonValue(true))))
+            fps.toDouble() == v.value("fps").toInt() && bitrate.toInt() == v.value("bitrateKbps").toInt() &&
+            (encoder.isEmpty() || (resolvedEncoder.value(v1::optimization_encoder_resolution::resolved) == encoder && resolvedEncoder.value(v1::optimization_encoder_resolution::locked) == QJsonValue(true)));
+        if (matches && action == "plan" && field("hdr") == QJsonValue(false))
             result["launchTopology"] = resolved;
+        const auto hdr = all.value("hdr").toObject();
+        if (matches && action == "pyrowaveProfilePlan" && field("hdr") == QJsonValue(true) &&
+            hdr.value("source") == "client_profile" && hdr.value("reason_code") == "client_profile_hdr_lock" &&
+            hdr.value("locked") == QJsonValue(true) && hdr.value("normalized") == QJsonValue(false)) {
+            const auto expectation = o.value("hdr_expectation").toObject();
+            const auto code = expectation.value("reason_code").toString();
+            if (expectation.value("state") == "unavailable" &&
+                (code == "headless_hdr_unavailable" || code == "gamescope_build_not_hdr" || code == "display_not_hdr")) {
+                const auto message = bounded(expectation.value("message"), 400);
+                result["pyrowaveSdrReason"] = message.isEmpty() ? QStringLiteral("The selected capture on your PC provides SDR.") : message;
+            }
+        }
     } else if (action == "steam") {
         // The controller independently reads the fresh catalog to confirm the write.
         if (o.value("status") != QJsonValue(true)) return {};

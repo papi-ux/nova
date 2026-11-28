@@ -1232,6 +1232,7 @@ class NovaLibraryActivity : NovaActivity() {
             ?: return
         launchGame(
             game = selected,
+            pyrowaveSdrForLaunch = request.optBoolean(Game.EXTRA_PYROWAVE_SDR_LAUNCH),
             withVirtualDisplay = request.optBoolean(NovaGameDetailActivity.RESULT_KEY_VIRTUAL_DISPLAY),
             mirrorDesktop = request.optBoolean(NovaGameDetailActivity.RESULT_KEY_MIRROR_DESKTOP),
             forcePrivateAfterSteamClose = request.optBoolean(NovaGameDetailActivity.RESULT_KEY_FORCE_PRIVATE),
@@ -1256,6 +1257,7 @@ class NovaLibraryActivity : NovaActivity() {
         encoderBackend: String = "",
         preflightOptimization: org.json.JSONObject? = null,
         launchProfileUuid: String? = null,
+        pyrowaveSdrForLaunch: Boolean = false,
     ) {
         // A launch that cannot start says so in place, on the library's recovery page, which
         // launchErrorMessage puts where the games were: a snackbar said it again over it (X2).
@@ -1391,6 +1393,7 @@ class NovaLibraryActivity : NovaActivity() {
                     encoderBackend = encoderBackend,
                     faceButtonLayout = NovaFaceButtonLayoutOverrides.load(this@NovaLibraryActivity, game).orEmpty(),
                     launchProfileUuid = oneLaunchProfile,
+                    pyrowaveSdrForLaunch = pyrowaveSdrForLaunch,
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -1445,6 +1448,11 @@ class NovaLibraryActivity : NovaActivity() {
             forcePrivateAfterSteamClose = session.forcePrivateAfterSteamClose
         )
         resumeIntent.putExtra(Game.EXTRA_RESUME_EXISTING, true)
+        if (session.ownedByClient && com.papi.nova.nvstream.PyroWaveSdrSessions(this).matches(
+                PolarisApiClient.decodeCertificate(serverCert), uniqueId, session.gameId, session.gameUuid, session.sessionToken)) {
+            resumeIntent.putExtra(Game.EXTRA_EXPECTED_SESSION_TOKEN, session.sessionToken)
+            resumeIntent.putExtra(Game.EXTRA_EXPECTED_SESSION_OWNED, true)
+        }
         startActivity(resumeIntent)
         NovaThemeManager.applyFadeTransition(this)
     }
@@ -1486,6 +1494,8 @@ class NovaLibraryActivity : NovaActivity() {
             if (endStatus !== pending || activeSession?.gameId != session.gameId) return@doQuit
             // A refusal of a game still closing gets its Try Again after a moment (NovaLibraryEnd).
             if (end.answer(lifecycleScope, session.gameId, refusal, getString(R.string.nova_library_end_failed)) == null) {
+                if (session.ownedByClient) com.papi.nova.nvstream.PyroWaveSdrSessions(this).ended(
+                    PolarisApiClient.decodeCertificate(serverCert), uniqueId, session.gameId, session.gameUuid, session.sessionToken)
                 val generation = beginActiveSessionRefresh()
                 activeSession = null
                 scheduleActiveSessionFollowUpRefreshes(

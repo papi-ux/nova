@@ -1,5 +1,6 @@
 #include "runtime/deck_host_settings.h"
 #include "deck_host_settings_fixture.h"
+#include "deck_game_tools_fixture.h"
 #include <atomic>
 #include <QDateTime>
 #include <QTemporaryDir>
@@ -221,6 +222,54 @@ int main(int argc, char** argv) {
     };
     focused(*window, primary, "review must focus Play");
     require(primary->property("text") == "Play" && session.starts == 0, "review launched automatically");
+#ifdef NOVA_DECK_BUILD_PYROWAVE
+    if (app.arguments().contains("--pyrowave-sdr-choice")) {
+        QMetaObject::invokeMethod(preview, "close"); settle();
+        game_tools_fixture::Host host;
+        nova::deck::runtime::DeckGameTools tools;
+        host.profileRequestsHdr = true;
+        // The catalog on hosts in #560 exceeds older clients' reason limit.
+        // Its independently authenticated game-specific prediction still works.
+        host.longModeExplanation = true;
+        host.hold = true;
+        tools.setTarget("host", host.resolver());
+        settings.setVideoDecodeSupport({.h264 = {4096, 4096}, .pyrowave = {1920, 1200}});
+        require(settings.saveChoice("host", "game", {{"videoCodec","pyrowave"}}), "cannot save PyroWave selection");
+        const auto saved = settings.load("host", "game");
+        preview->setProperty("hostId", "host"); preview->setProperty("gameId", "game");
+        preview->setProperty("gameTools", QVariant::fromValue(&tools));
+        preview->setProperty("streamCapabilities", QVariantMap{{"h264", true}, {"pyrowave", true}});
+        preview->setProperty("autoStartRequested", true);
+        QMetaObject::invokeMethod(preview, "open"); settle();
+        require(tools.busy() && !primary->isEnabled() && !session.starts, "checking plan allowed an automatic Play");
+        host.hold = false;
+        auto* reason = root->findChild<QQuickItem*>("play-setup-pyrowave-notice");
+        auto* summary = root->findChild<QQuickItem*>("play-setup-stream-summary");
+        const auto ready = [&] { return primary->isEnabled() && !tools.busy() && !preview->property("autoStartRequested").toBool(); };
+        for (int i = 0; i < 50 && !ready(); ++i) settle();
+        require(ready() && reason->isVisible() && reason->property("text").toString().contains("Private Stream captures") &&
+            primary->property("text") == "Use PyroWave in SDR for this launch" && !session.starts, "missing reason or automatic SDR consent");
+        require(summary->isVisible() && summary->property("text") == "PyroWave · SDR · 1280 × 800 · 60 fps", "wrong selected stream summary");
+        screenshot("pyrowave-profile-choice-1280.png");
+        window->resize(960, 600); QMetaObject::invokeMethod(root.get(), "largeText"); settle();
+        screenshot("pyrowave-profile-choice-large-960.png");
+        primary->forceActiveFocus(); key(*window, Qt::Key_Return);
+        require(session.starts == 1 && session.confirmedPyrowaveSdr && session.selectedConfiguration.value("videoCodec") == "pyrowave"
+            && settings.load("host", "game") == saved, "one-launch consent changed or saved game settings");
+        QMetaObject::invokeMethod(preview, "close"); settle();
+        session.transition("stopped", false, "Stream ended.");
+        host.profileRequestsHdr = false;
+        QMetaObject::invokeMethod(preview, "open");
+        for (int i = 0; i < 50 && (!ready() || primary->property("text") != "Play"); ++i) settle();
+        require(ready() && primary->property("text") == "Play" && !reason->isVisible(), "missing host evidence repeated SDR choice");
+        primary->forceActiveFocus(); key(*window, Qt::Key_Return);
+        require(session.starts == 2 && !session.confirmedPyrowaveSdr && settings.load("host", "game") == saved,
+            "later ordinary Play inherited the one-launch choice");
+        QMetaObject::invokeMethod(preview, "close"); settle();
+        preview->setProperty("gameTools", QVariant::fromValue<QObject*>(nullptr));
+        return 0;
+    }
+#endif
     if (app.arguments().contains("--hud-focus-order")) {
         std::cout << "[RUN] NovaHUD Down order and activation boundaries" << std::endl;
         session.transition("active", true, "Game is active.");

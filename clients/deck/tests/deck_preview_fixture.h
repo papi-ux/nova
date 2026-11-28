@@ -152,7 +152,10 @@ public:
     bool controlsVisible() const { return controls_; }
     QString controllerHint() const { return inputNotice; }
     QString inputNotice;
-    Q_INVOKABLE bool startConfigured(const QString& host, const QString& game, const QVariantMap& configuration) {
+    bool confirmedPyrowaveSdr = false;
+    Q_INVOKABLE bool startConfigured(const QString& host, const QString& game, const QVariantMap& configuration,
+        bool confirmPyrowaveSdr = false) {
+        confirmedPyrowaveSdr = confirmPyrowaveSdr;
         ++starts; ++baselineGeneration;
         if (!recap_.isEmpty()) setStreamRecap({});
         selectedHost = host;

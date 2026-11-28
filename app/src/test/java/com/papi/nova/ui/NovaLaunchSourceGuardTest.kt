@@ -85,7 +85,7 @@ class NovaLaunchSourceGuardTest {
         // is what it is judged on.
         assertTrue(
             "Launch Options must not bypass desktop-Steam safety for selected private headless launches",
-            detail.contains("fun attemptLaunch() {") &&
+            detail.contains("fun attemptLaunch(useSdr: Boolean = false) {") &&
                 detail.contains("val optimization = launchOptimization()") &&
                 detail.contains("steamDecision = decision")
         )
@@ -144,7 +144,7 @@ class NovaLaunchSourceGuardTest {
         )
         assertTrue(
             "every launch path must come through the one gate, so a second path cannot go round the guard the first one gained",
-                detail.contains("onPrimaryLaunch = { attemptLaunch() }") &&
+                detail.contains("onPrimaryLaunch = if (canOfferSdrLaunch()) ({ attemptLaunch(true) }) else ({ attemptLaunch() })") &&
                 !detail.contains("fun launchSelected(") &&
                 // A settle that fires late must not let a launch through on the previous
                 // value, so it marks in flight now and the launch flushes it early.

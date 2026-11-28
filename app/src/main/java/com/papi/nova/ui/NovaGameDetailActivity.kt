@@ -169,8 +169,8 @@ class NovaGameDetailActivity : NovaActivity() {
      * shape lets the body below stay the code that was reviewed as a bottom sheet,
      * rather than a rewrite that happens to compile.
      */
-    private val onLaunch: ((PolarisGame, Boolean, Boolean, Boolean, String, String, String, String, JSONObject?) -> Unit)? =
-        { game, withVirtualDisplay, mirrorDesktop, forcePrivateAfterSteamClose, profilePreference, streamMode, encoderBackend, presentationMode, preflight ->
+    private val onLaunch: ((PolarisGame, Boolean, Boolean, Boolean, String, String, String, String, JSONObject?, Boolean) -> Unit)? =
+        { game, withVirtualDisplay, mirrorDesktop, forcePrivateAfterSteamClose, profilePreference, streamMode, encoderBackend, presentationMode, preflight, usePyroWaveSdr ->
             setResult(
                 RESULT_OK,
                 Intent().putExtra(
@@ -185,6 +185,7 @@ class NovaGameDetailActivity : NovaActivity() {
                         // Presentation only: the library can name an unpinned host
                         // default without turning it into streamMode authority.
                         .put(RESULT_KEY_PRESENTATION_MODE, presentationMode)
+                        .put(com.papi.nova.Game.EXTRA_PYROWAVE_SDR_LAUNCH, usePyroWaveSdr)
                         .put(RESULT_KEY_PREFLIGHT, preflight ?: JSONObject.NULL)
                         // The profile the plan showed; launchConfirmed has just checked it still holds.
                         .put(RESULT_KEY_LAUNCH_PROFILE, displayedLaunchChoice?.profileUuid ?: JSONObject.NULL)
@@ -1237,6 +1238,33 @@ class NovaGameDetailActivity : NovaActivity() {
         // retry a failed host-capability check without creating a second launch path.
         var retryPreflight: () -> Unit = {}
 
+        fun sdrCaptureConflict(): String? {
+            if (spaceGame != null || detailRunsInSpace() || com.papi.nova.manager.WorkerLaunchContract.isProfileApp(currentGame.id) ||
+                activeSession != null || !detailHostIsCurrent() ||
+                optimizationState.preflightInFlight || optimizationState.preflightFailed ||
+                effectiveCodec() != PreferenceConfiguration.FormatOption.FORCE_PYROWAVE ||
+                !launchPlanPreferences().enableHdr) return null
+            val reason = NovaPyroWaveLaunch.sdrCapture(optimizationState.rawOptimization, currentGame.id, uiState.playMode) ?: return null
+            return novaHdrReasonText(NovaLaunchProfileText(resources), reason.reasonCode, reason.message) +
+                " " + getString(R.string.nova_pyrowave_route_sdr)
+        }
+
+        fun unavailablePyroWaveReason(): String? {
+            if (spaceGame != null || activeSession != null ||
+                effectiveCodec() != PreferenceConfiguration.FormatOption.FORCE_PYROWAVE) return null
+            val capture = hostCaptureCapabilities?.capture
+            return when {
+                devicePyroWave != com.papi.nova.binding.video.PyroWaveAvailability.Status.AVAILABLE -> devicePyroWaveReason
+                NovaPyroWaveLaunch.hostOffers(capture) == false -> capture?.pyrowaveUnavailable?.message
+                    ?.takeIf { it.isNotBlank() } ?: getString(R.string.nova_pyrowave_host_no_codec)
+                else -> null
+            }
+        }
+
+        fun canOfferSdrLaunch(): Boolean = sdrCaptureConflict() != null &&
+            unavailablePyroWaveReason() == null && uiState.playEnabled
+
+        var sdrConsentGeneration: Long? = null
         fun launchConfirmed(mirrorDesktop: Boolean, forcePrivateAfterSteamClose: Boolean = false) {
             if (spaceGame != null && spaceLaunchDelivered) return
             // The plan on screen and the preflight were made for one effective profile. If the
@@ -1258,6 +1286,17 @@ class NovaGameDetailActivity : NovaActivity() {
                 openPlaySetup(returnTo = playButtonFocus)
                 return
             }
+            val useSdr = sdrConsentGeneration != null
+            if (useSdr && (mirrorDesktop || forcePrivateAfterSteamClose || sdrConsentGeneration != preflightGeneration || !canOfferSdrLaunch())) {
+                sdrConsentGeneration = null
+                pendingLaunch = false
+                openPlaySetup(returnTo = playButtonFocus)
+                return
+            }
+            if (!mirrorDesktop && sdrCaptureConflict() != null && !useSdr) {
+                openPlaySetup(returnTo = playButtonFocus)
+                return
+            }
             launchProfileChangedNotice = false
             if (spaceGame != null) spaceLaunchDelivered = true
             pendingLaunch = false
@@ -1275,7 +1314,7 @@ class NovaGameDetailActivity : NovaActivity() {
                 // A normal host default intentionally stays out of streamMode. Carry
                 // its resolved name separately so the library can describe it truthfully.
                 uiState.playMode,
-                launchOptimization()
+                launchOptimization(), useSdr
             )
             finish()
         }
@@ -1300,7 +1339,9 @@ class NovaGameDetailActivity : NovaActivity() {
             return NovaSpacesCopy.canLaunchSpace(snapshot, space.id)
         }
 
-        fun attemptLaunch() {
+        fun attemptLaunch(useSdr: Boolean = false) {
+            if (unavailablePyroWaveReason() != null || (useSdr && !canOfferSdrLaunch())) return
+            sdrConsentGeneration = if (useSdr) preflightGeneration else null
             if (environmentChanging) { pendingLaunch = false; return }
             if (environmentError != null) {
                 // The failed check is the thing to retry; Play reads "Retry Space Check" until it lands.
@@ -1346,6 +1387,10 @@ class NovaGameDetailActivity : NovaActivity() {
             }
             pendingLaunch = false
             if (spaceConstraint() != null) {
+                openPlaySetup(returnTo = playButtonFocus)
+                return
+            }
+            if (sdrCaptureConflict() != null && !useSdr) {
                 openPlaySetup(returnTo = playButtonFocus)
                 return
             }
@@ -2082,6 +2127,22 @@ class NovaGameDetailActivity : NovaActivity() {
             return bitrateShortfallMbps(effectiveCodec(), launchSize(preferences), preferences)
         }
 
+        fun selectedPyroWaveSummary(): String? {
+            if (effectiveCodec() != PreferenceConfiguration.FormatOption.FORCE_PYROWAVE || spaceGame != null) return null
+            val prefs = launchPlanPreferences()
+            val plan = launchOptimization()
+            val size = StreamSyncManager.resolveAutoSafeResolution(prefs.width, prefs.height, plan)
+            val fps = StreamSyncManager.resolveAutoSafeTargetFps(prefs.fps, plan)
+            val range = when {
+                !prefs.enableHdr -> "SDR"
+                sdrCaptureConflict() != null -> getString(R.string.nova_pyrowave_hdr_requested_sdr_route)
+                StreamSyncManager.resolvedHdrValue(plan) == false -> "SDR"
+                else -> getString(R.string.nova_pyrowave_hdr_requested)
+            }
+            return getString(R.string.nova_pyrowave_plan_format, size.width, size.height,
+                java.text.NumberFormat.getNumberInstance().format(fps.toDouble()), range)
+        }
+
         fun buildPlaySetupRows(): List<NovaPlaySetupRowState> {
             val rows = mutableListOf<NovaPlaySetupRowState>()
             val currentPlace = currentGame.space?.name ?: getString(R.string.nova_space_desktop)
@@ -2293,6 +2354,10 @@ class NovaGameDetailActivity : NovaActivity() {
                     preferences.videoFormat,
                     availability = { devicePyroWave },
                     hostUnavailable = { hostCaptureCapabilities?.capture?.pyrowaveUnavailable },
+                    hostOffers = { NovaPyroWaveLaunch.hostOffers(hostCaptureCapabilities?.capture) },
+                    selectedSummary = selectedPyroWaveSummary(),
+                    sdrReason = sdrCaptureConflict(),
+                    useSdrForLaunch = if (canOfferSdrLaunch()) ({ attemptLaunch(true) }) else null,
                     isCurrent = { detailHostIsCurrent() && currentGame.id == rowGameId &&
                         preflightGeneration == rowGeneration && !optimizationState.preflightInFlight &&
                         !optimizationState.preflightFailed },
@@ -2721,8 +2786,9 @@ class NovaGameDetailActivity : NovaActivity() {
                 setContent {
             NovaComposeTheme {
                 val deviceState by deviceSettings.uiState.collectAsState()
-                val needsDeviceCodec = destination == NovaGameDetailDestination.PLAY_SETUP &&
-                    com.papi.nova.BuildConfig.EXPERIMENTAL_CODECS && spaceGame == null
+                val needsDeviceCodec = com.papi.nova.BuildConfig.EXPERIMENTAL_CODECS && spaceGame == null &&
+                    (destination == NovaGameDetailDestination.PLAY_SETUP ||
+                        effectiveCodec() == PreferenceConfiguration.FormatOption.FORCE_PYROWAVE)
                 LaunchedEffect(needsDeviceCodec) {
                     if (needsDeviceCodec) {
                         val availability = withContext(Dispatchers.Default) {
@@ -2786,13 +2852,15 @@ class NovaGameDetailActivity : NovaActivity() {
                     )
                 } else NovaGameDetailContent(
                     // With a failed Space check, Play is the retry, so it stays enabled.
-                    uiState = uiState.copy(playEnabled = !environmentChanging &&
+                    uiState = uiState.copy(playEnabled = unavailablePyroWaveReason() == null && !environmentChanging &&
                         (environmentError != null || (uiState.playEnabled && playEnvironmentReady()))),
                     launchIntro = environmentError ?: buildLaunchIntro(uiState),
+                    pyrowavePlan = selectedPyroWaveSummary(),
+                    pyrowaveCaptureReason = sdrCaptureConflict(),
                     onLaunchArtwork = { shownLaunchArtwork = it },
                     artworkHostUuid = serverUuid,
                     hostConnectionChip = NovaNetworkProfileCopy.hostConnectionChip(this@NovaGameDetailActivity, displayedHostEvidence),
-                    launchBlockedReason = currentGame.space?.let { space ->
+                    launchBlockedReason = unavailablePyroWaveReason() ?: currentGame.space?.let { space ->
                         NovaSpacesCopy.launchBlockedReason(environmentSnapshot, space.id, environmentChanging,
                             uiState.playEnabled)?.let { getString(it) }
                     },
@@ -2852,6 +2920,8 @@ class NovaGameDetailActivity : NovaActivity() {
                         getString(R.string.nova_game_detail_launch_checking_host)
                     } else if (optimizationState.preflightFailed) {
                         getString(R.string.nova_game_detail_launch_retry_host_check)
+                    } else if (canOfferSdrLaunch()) {
+                        getString(R.string.nova_pyrowave_use_sdr_launch)
                     } else if (optimizationState.reviewRequired) {
                         getString(R.string.nova_library_review_and_launch)
                     } else if (currentGame.space != null) {
@@ -2871,7 +2941,7 @@ class NovaGameDetailActivity : NovaActivity() {
                     headlessModeLabel = modeLabel(PolarisGame.MODE_HEADLESS_STREAM),
                     virtualDisplayModeLabel = modeLabel(PolarisGame.MODE_HOST_VIRTUAL_DISPLAY),
                     coverContentDescription = getString(R.string.nova_a11y_game_cover),
-                    onPrimaryLaunch = { attemptLaunch() },
+                    onPrimaryLaunch = if (canOfferSdrLaunch()) ({ attemptLaunch(true) }) else ({ attemptLaunch() }),
                     onAdvancePlaySetupRow = { row ->
                         // A row whose value carries a › opens its page; any other row steps in place.
                         if (playSetupScope == NovaPlaySetupScope.EVERY_GAME) {

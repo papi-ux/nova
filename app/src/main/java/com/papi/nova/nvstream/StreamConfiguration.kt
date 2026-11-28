@@ -28,6 +28,11 @@ class StreamConfiguration private constructor() {
     private var enableUltraLowLatency = false
     private var forceFreshLaunch = false
     private var resumeExistingOnly = false
+    private var explicitSdr = false
+    fun getExplicitSdr(): Boolean = explicitSdr
+
+    var pyrowaveSdrForLaunch = false
+        private set
     // Null preserves legacy entry points; a supplied but blank token must be refused.
     private var expectedSessionToken: String? = null
     private var expectedSessionOwned: Boolean? = null
@@ -172,6 +177,16 @@ class StreamConfiguration private constructor() {
             return this
         }
 
+        fun setExplicitSdr(enabled: Boolean): Builder {
+            config.explicitSdr = enabled
+            return this
+        }
+
+        fun setPyrowaveSdrForLaunch(enabled: Boolean): Builder {
+            config.pyrowaveSdrForLaunch = enabled
+            return this
+        }
+
         fun setResumeExistingOnly(resumeExistingOnly: Boolean): Builder {
             config.resumeExistingOnly = resumeExistingOnly
             return this
@@ -292,6 +307,9 @@ class StreamConfiguration private constructor() {
     fun getAudioConfiguration(): MoonBridge.AudioConfiguration? = audioConfiguration
 
     fun getSupportedVideoFormats(): Int = supportedVideoFormats
+
+    fun offersOnlyPyroWave(): Boolean = supportedVideoFormats != 0 &&
+        supportedVideoFormats and MoonBridge.VIDEO_FORMAT_MASK_PYROWAVE == supportedVideoFormats
 
     fun getAttachedGamepadMask(): Int = attachedGamepadMask
 

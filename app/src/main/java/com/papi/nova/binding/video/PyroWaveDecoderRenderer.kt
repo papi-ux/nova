@@ -257,7 +257,7 @@ class PyroWaveDecoderRenderer(
         }
     }
 
-    private var surface: Surface? = null
+    @Volatile private var surface: Surface? = null
     private val renderer = PyroWaveRendererLifetime(PyroWave::destroyRenderer)
 
     /**
@@ -507,7 +507,15 @@ class PyroWaveDecoderRenderer(
         surface = renderTarget
     }
 
+    fun hdrSurface(): PyroWave.HdrSurface {
+        val target = surface
+        val support = PyroWave.hdrSurface(target)
+        // SurfaceHolder can release and reuse its Java Surface during host preflight.
+        return if (target != null && target === surface && target.isValid) support else PyroWave.HdrSurface.UNKNOWN
+    }
+
     override fun prepareForStop() {
+        surface = null
         // Stop admitting frames and wait for the current native call before releasing the
         // swapchain. Surface teardown can run before the network decode thread has stopped.
         renderer.close()
@@ -531,10 +539,8 @@ class PyroWaveDecoderRenderer(
     // ask about: the ten bit formats are the codec's own, the frames arrive as PQ BT.2020, and this
     // renderer builds a swapchain to match.
     //
-    // Whether this particular surface can present that is a question only the surface can answer, so
-    // it is asked at creation, where a no fails the renderer with a line saying which one said it
-    // rather than guessing here. The panel's own HDR capability is asked earlier still, by the part of
-    // Nova that decides whether to request an HDR stream in the first place.
+    // The launch checks hdrSurface() on its actual target before a host session request.
+    // Swapchain creation checks again in case the output changed during the handshake.
     override val isHdr10Supported: Boolean = true
 
     override fun getPreferredColorSpace(): Int = MoonBridge.COLORSPACE_REC_709

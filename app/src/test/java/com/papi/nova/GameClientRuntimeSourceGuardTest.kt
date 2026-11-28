@@ -36,7 +36,7 @@ class GameClientRuntimeSourceGuardTest {
         )
         assertTrue(
             "Game must keep a trusted Play Setup envelope on metered launches and reject legacy launch-policy responses",
-                game.contains("if (!launchOptimizationJson.isNullOrBlank())") &&
+                game.contains("if (!wantsPyroWaveSdrForLaunch() && !launchOptimizationJson.isNullOrBlank())") &&
                 game.contains("StreamSyncManager.hasTrustedResolvedProfile(preflight)") &&
                 game.contains("StreamSyncManager.resolvedFieldIsLocked(") &&
                 game.contains("LaunchOptimizationPreflightPolicy.select(") &&

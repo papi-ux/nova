@@ -86,8 +86,13 @@ internal fun novaWatchVideoFormats(offered: Int, codec: String?, tenBit: Boolean
         "av1" -> MoonBridge.VIDEO_FORMAT_MASK_AV1
         else -> 0.inv()
     }
-    val depthMask = if (tenBit) 0.inv() else MoonBridge.VIDEO_FORMAT_MASK_10BIT.inv()
-    return offered and codecMask and depthMask
+    if (tenBit) return offered and codecMask
+    // PyroWave offers exactly one depth. Joining an 8-bit stream takes its SDR counterpart
+    // at the same chroma, even when Play would have requested HDR on this device.
+    var sdr = offered and MoonBridge.VIDEO_FORMAT_MASK_10BIT.inv()
+    if (offered and MoonBridge.VIDEO_FORMAT_PYROWAVE_10BIT != 0) sdr = sdr or MoonBridge.VIDEO_FORMAT_PYROWAVE
+    if (offered and MoonBridge.VIDEO_FORMAT_PYROWAVE_444_10BIT != 0) sdr = sdr or MoonBridge.VIDEO_FORMAT_PYROWAVE_444
+    return sdr and codecMask
 }
 
 /**

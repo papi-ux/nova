@@ -8,6 +8,7 @@ import com.papi.nova.binding.video.PerfOverlaySample
 import com.papi.nova.binding.video.sourcetime.PresentationTruth
 import com.papi.nova.manager.NovaBitrateUnits
 import com.papi.nova.manager.NovaLiveBitratePresentation
+import com.papi.nova.nvstream.jni.MoonBridge
 
 /** Presentation only. No new measurements, writes, timers or persisted history. */
 data class NovaCommandCenterStream(
@@ -153,7 +154,17 @@ internal fun commandCenterStream(
         val fps = fresh.incomingFps.takeIf { it.isFinite() && it >= 0 }?.let {
             context.getString(R.string.nova_cc_received_fps, String.format(java.util.Locale.getDefault(), "%.0f", it))
         } ?: unavailable
-        listOf(resolution, fps, fresh.codec.takeIf { it.isNotBlank() } ?: unavailable,
+        val format = fresh.videoFormat
+        val codec = when {
+            format == 0 -> fresh.codec.takeIf { it.isNotBlank() } ?: unavailable
+            Integer.bitCount(format) != 1 -> unavailable
+            format and MoonBridge.VIDEO_FORMAT_MASK_PYROWAVE != 0 -> "PyroWave"
+            format and MoonBridge.VIDEO_FORMAT_MASK_AV1 != 0 -> "AV1"
+            format and MoonBridge.VIDEO_FORMAT_MASK_H265 != 0 -> "HEVC"
+            format and MoonBridge.VIDEO_FORMAT_MASK_H264 != 0 -> "H.264"
+            else -> unavailable
+        }
+        listOf(resolution, fps, codec,
             // What ran and its measured bit depth, as the HUD's chip says it (#519).
             NovaHudQualityChips.dynamicRange(status, NovaDecodedDynamicRange.of(fresh), hostMustOwn = false)?.label
                 ?: context.getString(R.string.nova_cc_hdr_unavailable)).joinToString(" · ")

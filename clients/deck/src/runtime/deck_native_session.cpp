@@ -52,6 +52,7 @@ struct DeckNativeSessionController::ResumeTicket {
 };
 
 struct DeckNativeSessionController::Shared final : DeckQtQuickRhiPresentationSink, DeckStreamInput {
+    bool confirmPyrowaveSdr = false;
     std::atomic<bool> cancelled{false};
     std::atomic<bool> keepHostRunning{false};
     std::atomic<bool> endGameRequested{false};
@@ -421,14 +422,15 @@ bool DeckNativeSessionController::start(const QString& hostId, const QString& ga
     return startRequest(hostId, gameId, std::nullopt);
 }
 
-bool DeckNativeSessionController::startConfigured(const QString& hostId, const QString& gameId, const QVariantMap& values) {
+bool DeckNativeSessionController::startConfigured(const QString& hostId, const QString& gameId, const QVariantMap& values,
+    bool confirmPyrowaveSdr) {
     auto configuration = DeckPlayConfiguration::fromMap(values);
-    if (!configuration || configuration->fps > displayRateLimit_()) return false;
+    if (!configuration || configuration->fps > displayRateLimit_() || (confirmPyrowaveSdr && configuration->videoCodec != "pyrowave")) return false;
     // Resolve the inherited setting once, before starting the worker. Edits
     // during a stream cannot change held-button meaning midway through a press.
     if (configuration->faceButtonLayout == "default")
         configuration->faceButtonLayout = DeckPlaySettings{}.defaultFaceButtonLayout();
-    return startRequest(hostId, gameId, configuration);
+    return startRequest(hostId, gameId, configuration, {}, false, {}, confirmPyrowaveSdr);
 }
 
 bool DeckNativeSessionController::startObservedSession(const QString& host, const QString& game, const QVariantMap& values, const std::string& token) {
@@ -439,7 +441,8 @@ bool DeckNativeSessionController::startObservedSession(const QString& host, cons
 }
 
 bool DeckNativeSessionController::startRequest(const QString& hostId, const QString& gameId,
-    std::optional<DeckPlayConfiguration> configuration, std::shared_ptr<const ResumeTicket> resume, bool automatic, std::string observedResumeToken) {
+    std::optional<DeckPlayConfiguration> configuration, std::shared_ptr<const ResumeTicket> resume, bool automatic, std::string observedResumeToken,
+    bool confirmPyrowaveSdr) {
     if (!enabled_ || sleeping_ || busy() || !resolver_) return false;
     if (!automatic) {
         reconnectPolicy_ = {};
@@ -449,6 +452,7 @@ bool DeckNativeSessionController::startRequest(const QString& hostId, const QStr
     resumeTicket_.reset();
     endMomentRun();
     shared_ = std::make_shared<Shared>();
+    shared_->confirmPyrowaveSdr = confirmPyrowaveSdr;
     shared_->displayPreview = displayPreview_;
     ++runGeneration_; // invalidates every open baseline confirmation, even for the same game
     runHostId_ = hostId; runGameId_ = gameId;
@@ -1045,6 +1049,7 @@ void DeckNativeSessionController::run(const std::shared_ptr<Shared>& shared,
         target->request.profilePreference.clear(); target->request.encoderBackend.clear();
         target->request.streamMode.clear();
         target->request.expectedTopology.clear();
+        target->request.confirmPyrowaveSdr = shared->confirmPyrowaveSdr;
         target->request.audioConfiguration = audio.channels == 8 ? AUDIO_CONFIGURATION_71_SURROUND
             : audio.channels == 6 ? AUDIO_CONFIGURATION_51_SURROUND : AUDIO_CONFIGURATION_STEREO;
         target->request.playHostAudio = audio.playHostAudio;

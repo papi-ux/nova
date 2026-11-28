@@ -117,6 +117,9 @@ DeckNativeTargetResolver nativeTargetResolver(
                 if ((cancelled && cancelled()) || !caps.ok()) return {};
                 if (!caps.value->resolvedProfileProvenance || !caps.value->expectedTopologyAssertion) return std::string{};
                 const QVariantMap values{{"width", request.width}, {"height", request.height}, {"fps", request.fps},
+#ifdef NOVA_DECK_BUILD_PYROWAVE
+                    {"videoCodec", request.videoFormat == VIDEO_FORMAT_PYROWAVE ? "pyrowave" : ""},
+#endif
                     {"bitrateKbps", request.bitrateKbps},
                     {"profilePreference", request.profilePreference.empty() ? "auto" : QString::fromStdString(request.profilePreference)},
                     {"encoderBackend", QString::fromStdString(request.encoderBackend)},

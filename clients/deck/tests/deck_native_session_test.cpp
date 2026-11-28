@@ -352,7 +352,7 @@ void testPyrowaveEncoderOverride() {
         values["encoderBackend"] = "nvenc";
         values["profilePreference"] = scenario == 0 ? "auto" : "quality";
         DeckNativeSessionController controller(true, host.resolver(), driver);
-        require(controller.startConfigured("host", "game", values), "PyroWave configuration was not reviewed asynchronously");
+        require(controller.startConfigured("host", "game", values, scenario != 0), "PyroWave configuration was not reviewed asynchronously");
 #ifdef NOVA_DECK_BUILD_PYROWAVE
         const bool allowed = scenario < 2;
         const int expectedChecks = scenario == 1 || scenario == 2 ? 1 : 0;
@@ -369,6 +369,8 @@ void testPyrowaveEncoderOverride() {
 #ifdef NOVA_DECK_BUILD_PYROWAVE
             require(driver.receivedConfiguration.supportedVideoFormats == VIDEO_FORMAT_PYROWAVE,
                 "PyroWave silently selected another codec");
+            require((host.launchRequest.find("&videoCodec=pyrowave&hdrMode=0") != std::string::npos) == (scenario == 1),
+                "confirmed SDR launch and ordinary PyroWave launch sent the wrong owner parameters");
 #endif
             controller.stop();
         }
@@ -376,6 +378,21 @@ void testPyrowaveEncoderOverride() {
         require(checks == expectedChecks && values.value("encoderBackend") == "nvenc", "codec review changed saved choices or checked unavailable tuning");
 #ifdef NOVA_DECK_BUILD_PYROWAVE
         require(host.pyrowaveChecks == (scenario == 3 ? 0 : 1), "explicit PyroWave did not use its isolated probe exactly once");
+        if (scenario == 1) {
+            require(controller.startConfigured("host", "game", values), "next ordinary launch failed");
+            until([&] { return phase(controller) == "active"; });
+            require(host.launchRequest.find("hdrMode=") == std::string::npos &&
+                driver.receivedConfiguration.supportedVideoFormats == VIDEO_FORMAT_PYROWAVE, "next launch inherited the confirmation");
+            controller.stop(); settled(controller);
+            host.serverInfoOverride = "<root status_code=\"200\"><appversion>7.1</appversion><ServerCodecModeSupport>8388609</ServerCodecModeSupport>"
+                "<PairStatus>1</PairStatus><currentgame>17</currentgame><currentgameowned>1</currentgameowned>"
+                "<currentgamesessiontoken>private-token</currentgamesessiontoken></root>";
+            require(controller.startConfigured("host", "game", values, true), "owned-session selection failed");
+            until([&] { return phase(controller) == "active"; });
+            require(host.resumes == 1 && host.resumeRequest.find("hdrMode=") == std::string::npos
+                && host.resumeRequest.find("videoCodec=") == std::string::npos, "fresh launch consent leaked into an owned resume");
+            controller.stop(); settled(controller);
+        }
         if (scenario == 4) require(controller.state().value("copy") == host.pyrowaveSupport.reason,
             "launch dropped the named PyroWave refusal");
 #endif

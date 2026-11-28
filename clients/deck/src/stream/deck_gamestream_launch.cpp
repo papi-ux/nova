@@ -128,6 +128,10 @@ std::string buildLaunchTarget(const DeckLaunchRequest& request, const DeckStream
     appendParam(out, first, "remoteControllersBitmap", std::to_string(request.gamepadMask));
     appendParam(out, first, "gcmap", std::to_string(request.gamepadMask));
     appendParam(out, first, "gcpersist", request.persistGamepads ? "1" : "0");
+    if (!request.resume && request.confirmPyrowaveSdr && request.videoCodec == "pyrowave") {
+        appendParam(out, first, "videoCodec", "pyrowave");
+        appendParam(out, first, "hdrMode", "0");
+    }
     if (!request.resume && !request.streamMode.empty()) {
         appendParam(out, first, "streamMode", percentEncoded(request.streamMode));
         appendParam(out, first, "displayModeExplicit", "1");

@@ -38,6 +38,7 @@ struct DeckStreamRequest {
     std::string profilePreference, encoderBackend;
     std::string expectedTopology; // Freshly verified Polaris launch profile; never applied on resume.
     int videoFormat = VIDEO_FORMAT_H264; // One reviewed SDR format, never a capability mask.
+    bool confirmPyrowaveSdr = false; // Fresh owner Play only. Never stored in the resume ticket.
 };
 
 struct DeckStreamTransition {

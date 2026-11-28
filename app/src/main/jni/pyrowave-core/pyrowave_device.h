@@ -6,9 +6,14 @@
 
 #include <pyrowave/pyrowave.h>
 
+#include <memory>
 #include <vector>
 
 namespace nova_vk {
+
+  namespace detail {
+    struct loader_t;
+  }
 
   /**
    * A Vulkan device Nova owns and the codec borrows.
@@ -17,12 +22,12 @@ namespace nova_vk {
    * handed, and everything inside them, must outlive the device it makes from them.
    */
   struct device_t {
+    device_t();
+    ~device_t();
+    // Also used by the receiving-surface check. No logical device or decoder is needed for WSI queries.
+    bool select_physical_device(bool want_presentation);
     bool create(bool want_presentation, uint32_t *missing_features = nullptr);
     void destroy();
-
-    ~device_t() {
-      destroy();
-    }
 
     /** The loader entry point this device was built with, for anything else that needs to resolve. */
     PFN_vkGetInstanceProcAddr get_instance_proc_addr() const;
@@ -35,6 +40,8 @@ namespace nova_vk {
     pyrowave_device codec = nullptr;
 
   private:
+    std::unique_ptr<detail::loader_t> functions;
+    std::vector<const char *> instance_extensions;
     VkApplicationInfo application_info = {};
     VkInstanceCreateInfo instance_info = {};
     VkDeviceCreateInfo device_info = {};

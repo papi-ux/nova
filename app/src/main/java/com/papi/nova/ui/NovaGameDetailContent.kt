@@ -133,6 +133,8 @@ data class NovaGameDetailInsightCard(
 internal fun NovaGameDetailContent(
     uiState: NovaGameDetailUiState,
     launchIntro: String,
+    pyrowavePlan: String? = null,
+    pyrowaveCaptureReason: String? = null,
     recommendedBadge: String,
     lastPlayedText: String?,
     profilePreferenceLabel: String,
@@ -271,6 +273,8 @@ internal fun NovaGameDetailContent(
             planLimit = bitrateLimit,
             playLabel = playLabel,
             launchBlockedReason = launchBlockedReason,
+            pyrowavePlan = pyrowavePlan,
+            pyrowaveCaptureReason = pyrowaveCaptureReason,
             hostConnectionChip = hostConnectionChip,
             onLaunchArtwork = onLaunchArtwork,
             artworkHostUuid = artworkHostUuid,

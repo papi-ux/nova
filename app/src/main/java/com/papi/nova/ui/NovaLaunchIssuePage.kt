@@ -24,6 +24,7 @@ internal fun novaLaunchIssuePage(
     retry: () -> Unit,
     leave: () -> Unit,
     takeDown: () -> Unit,
+    usePyroWaveSdr: (() -> Unit)? = null,
 ): NovaStatePage.Problem {
     fun leaving(label: Int, run: () -> Unit) = NovaAction(context.getString(label)) {
         takeDown()
@@ -47,7 +48,8 @@ internal fun novaLaunchIssuePage(
             key = key,
             title = context.getString(R.string.nova_launch_issue_title),
             message = message,
-            primary = leaving(R.string.nova_stream_launch_retry, retry),
+            primary = if (usePyroWaveSdr != null) leaving(R.string.nova_pyrowave_use_sdr_launch, usePyroWaveSdr)
+                else leaving(R.string.nova_stream_launch_retry, retry),
             back = NovaProblemBack.Close(dismiss),
             secondary = listOf(dismiss),
         )

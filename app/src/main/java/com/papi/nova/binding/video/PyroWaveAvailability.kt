@@ -2,6 +2,7 @@ package com.papi.nova.binding.video
 
 import android.content.Context
 import com.papi.nova.R
+import com.papi.nova.nvstream.jni.MoonBridge
 import com.papi.nova.preferences.PreferenceConfiguration.FormatOption
 
 /** Availability of the compute path the Android renderer actually uses. */
@@ -35,6 +36,17 @@ object PyroWaveAvailability {
 
     fun canLaunch(format: FormatOption?, status: Status): Boolean =
         format != FormatOption.FORCE_PYROWAVE || status == Status.AVAILABLE
+
+    /** The selected renderer and the settled offer can differ, for example for a Space or Watch. */
+    fun outputRefusal(formats: Int, inspect: () -> PyroWave.HdrSurface): Int? {
+        val hdrFormats = MoonBridge.VIDEO_FORMAT_PYROWAVE_10BIT or MoonBridge.VIDEO_FORMAT_PYROWAVE_444_10BIT
+        if (formats and hdrFormats == 0) return null
+        return when (inspect()) {
+            PyroWave.HdrSurface.SUPPORTED -> null
+            PyroWave.HdrSurface.UNSUPPORTED -> R.string.nova_pyrowave_hdr_output_unsupported
+            PyroWave.HdrSurface.UNKNOWN -> R.string.nova_pyrowave_hdr_output_unknown
+        }
+    }
 
     fun reason(context: Context, status: Status, missingFeatures: Int = PyroWave.missingRequiredFeatures): String {
         if (status == Status.AVAILABLE) return ""

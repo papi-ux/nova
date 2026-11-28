@@ -93,6 +93,15 @@ class NovaCommandCenterStreamTest {
         assertTrue(details(hdr.copy(health = hdr.health.copy(hdrDowngradeReason = "headless_hdr_unavailable"))).overview.contains("HDR status unavailable"))
         assertTrue(details().overview.contains("HDR status unavailable"))
     }
+    @Test fun liveCodecUsesTheActualNegotiatedFormatAndLeavesUnknownFormatsUnavailable() {
+        val sample = sample().copy(codec = "HEVC")
+        val pyro = sample.copy(videoFormat = com.papi.nova.nvstream.jni.MoonBridge.VIDEO_FORMAT_PYROWAVE_444)
+        assertTrue(details(status(), sample = pyro).overview.contains("PyroWave"))
+        val unknown = sample.copy(codec = "", videoFormat = 0)
+        assertTrue(details(status(), sample = unknown).overview.contains("Unavailable"))
+        assertFalse(details(status(), sample = pyro.copy(monotonicTimestampMs = 0)).overview.contains("PyroWave"))
+    }
+
     @Test fun decoderEpochDoesNotNeedToMatchHostGeneration() {
         // MediaCodec emits a local decoder epoch; PyroWave leaves it at zero.
         // Neither counter is Polaris's independently assigned session generation.

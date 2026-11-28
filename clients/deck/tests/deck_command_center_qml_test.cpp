@@ -130,6 +130,14 @@ ApplicationWindow {
     window->resize(1280, 800); QMetaObject::invokeMethod(root.get(), "defaultText"); QTest::qWait(150);
     require(checkActionText() == normalPixels, "Command Center enlarged default text on a wider Frame display");
     capture("command-center-800p.png");
+    const auto* game = item("native-command-game");
+    session.tuning = {{"codec", "PyroWave"}, {"resolution", "1280×800"}, {"incoming", "60"}, {"fresh", true}};
+    emit session.hudChanged(); QTest::qWait(50);
+    require(game->property("text").toString().endsWith("Active codec · PyroWave"), "negotiated codec missing from live controls");
+    capture("command-center-pyrowave-800p.png");
+    session.tuning["fresh"] = false;
+    emit session.hudChanged(); QTest::qWait(50);
+    require(game->property("text").toString().endsWith("Active codec · Unavailable"), "stale readings retained a codec claim");
     const auto hud = rect("native-hud-settings");
     std::cout << "800p first-page HUD bottom=" << hud.bottom() << '\n';
     require(hud.bottom() <= window->height() && hud.top() >= 0, "800p Command Center hid NovaHUD below first page");

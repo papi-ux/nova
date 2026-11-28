@@ -1,5 +1,6 @@
 package com.papi.nova.nvstream
 
+import com.papi.nova.nvstream.jni.MoonBridge
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,6 +18,15 @@ import org.junit.Test
  * "{}x{}@{} {} {}-bit {}kbps", with a whole rate as "90" and a fractional one as "59.940".
  */
 class NovaWatchProfileTest {
+    @Test fun watchingSdrPyrowaveKeepsTheOwnersDepthAndChroma() {
+        for ((hdr, sdr) in listOf(MoonBridge.VIDEO_FORMAT_PYROWAVE_10BIT to MoonBridge.VIDEO_FORMAT_PYROWAVE,
+                MoonBridge.VIDEO_FORMAT_PYROWAVE_444_10BIT to MoonBridge.VIDEO_FORMAT_PYROWAVE_444)) {
+            assertEquals(sdr, novaWatchVideoFormats(hdr, null, false))
+            assertEquals(hdr, novaWatchVideoFormats(hdr, null, true))
+            assertEquals(0, novaWatchVideoFormats(hdr, "hevc", false))
+        }
+    }
+
 
     @Test
     fun theRefusalNamesTheModeToTake() {

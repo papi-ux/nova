@@ -46,6 +46,9 @@ typedef struct {
     uint32_t buffer_height;
 } pyrowave_scaler_info;
 
+// 1 = a usable PQ pair, 0 = none in the complete list, -1 = output unavailable or query failed.
+int pyrowave_hdr_surface_support(ANativeWindow *window);
+
 void *pyrowave_renderer_create(ANativeWindow *window, uint32_t width, uint32_t height,
                                bool chroma_444, bool hdr, int32_t sgsr_request);
 

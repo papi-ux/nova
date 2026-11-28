@@ -104,7 +104,8 @@ public:
     Q_INVOKABLE void showControls();
     Q_INVOKABLE void resumeInput();
     Q_INVOKABLE bool start(const QString& hostId, const QString& gameId);
-    Q_INVOKABLE bool startConfigured(const QString& hostId, const QString& gameId, const QVariantMap& configuration);
+    Q_INVOKABLE bool startConfigured(const QString& hostId, const QString& gameId, const QVariantMap& configuration,
+        bool confirmPyrowaveSdr = false);
     // Token supplied only by the paired status observer, never by QML.
     bool startObservedSession(const QString& host, const QString& game, const QVariantMap& configuration, const std::string& token);
     Q_INVOKABLE void stop();
@@ -152,7 +153,8 @@ private:
     void releaseDesktopInput();
     bool requestStop(bool keepHostRunning);
     bool startRequest(const QString& hostId, const QString& gameId, std::optional<DeckPlayConfiguration> configuration,
-        std::shared_ptr<const ResumeTicket> resume = {}, bool automatic = false, std::string observedResumeToken = {});
+        std::shared_ptr<const ResumeTicket> resume = {}, bool automatic = false, std::string observedResumeToken = {},
+        bool confirmPyrowaveSdr = false);
 
     bool enabled_;
     DeckNativeTargetResolver resolver_;

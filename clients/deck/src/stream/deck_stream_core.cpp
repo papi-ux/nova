@@ -23,7 +23,10 @@ DeckLaunchRequest launchRequestForStream(const DeckStreamRequest& request, const
     launch.videoCodec = request.videoFormat == VIDEO_FORMAT_H264 ? "h264"
         : request.videoFormat == VIDEO_FORMAT_H265 ? "hevc" : "unsupported";
 #ifdef NOVA_DECK_BUILD_PYROWAVE
-    if (request.videoFormat == VIDEO_FORMAT_PYROWAVE) launch.videoCodec = "pyrowave";
+    if (request.videoFormat == VIDEO_FORMAT_PYROWAVE) {
+        launch.videoCodec = "pyrowave";
+        launch.confirmPyrowaveSdr = request.confirmPyrowaveSdr;
+    }
 #endif
     return launch;
 }

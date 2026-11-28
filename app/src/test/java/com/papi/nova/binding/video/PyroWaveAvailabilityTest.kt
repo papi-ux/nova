@@ -1,11 +1,30 @@
 package com.papi.nova.binding.video
 
 import com.papi.nova.binding.video.PyroWaveAvailability.Status
+import com.papi.nova.R
+import com.papi.nova.nvstream.jni.MoonBridge
 import com.papi.nova.preferences.PreferenceConfiguration.FormatOption
 import org.junit.Assert.*
 import org.junit.Test
 
 class PyroWaveAvailabilityTest {
+    @Test fun bothPqProfilesRequireTheCurrentOutput() {
+        for (format in listOf(MoonBridge.VIDEO_FORMAT_PYROWAVE_10BIT, MoonBridge.VIDEO_FORMAT_PYROWAVE_444_10BIT)) {
+            assertNull(PyroWaveAvailability.outputRefusal(format) { PyroWave.HdrSurface.SUPPORTED })
+            assertEquals(R.string.nova_pyrowave_hdr_output_unsupported,
+                PyroWaveAvailability.outputRefusal(format) { PyroWave.HdrSurface.UNSUPPORTED })
+            assertEquals(R.string.nova_pyrowave_hdr_output_unknown,
+                PyroWaveAvailability.outputRefusal(format) { PyroWave.HdrSurface.UNKNOWN })
+        }
+    }
+
+    @Test fun sdrAndMediaCodecOffersNeverProbeTheVulkanSurface() {
+        for (format in listOf(MoonBridge.VIDEO_FORMAT_PYROWAVE, MoonBridge.VIDEO_FORMAT_PYROWAVE_444,
+                MoonBridge.VIDEO_FORMAT_H264, MoonBridge.VIDEO_FORMAT_H265_MAIN10, MoonBridge.VIDEO_FORMAT_AV1_MAIN10)) {
+            assertNull(PyroWaveAvailability.outputRefusal(format) { error("unexpected Vulkan check") })
+        }
+    }
+
     @Test fun missingShieldFeaturesDisableSelectionAndSavedPyrowaveLaunches() {
         val mask = PyroWaveGpuFeatures.STORAGE_8BIT or PyroWaveGpuFeatures.TIMELINE_SEMAPHORE
         assertEquals(mask, PyroWaveGpuFeatures.fromNativeFailure(-268))

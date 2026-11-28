@@ -18,6 +18,12 @@ FocusScope {
     property bool hostPlanKnown: false
     onToolsStateChanged: if (Object.keys(toolsState.plan || ({})).length > 0) hostPlanKnown = true
     readonly property bool codecManagesEncoder: configuration.videoCodec === "pyrowave"
+    property bool ownerPlay: true
+    readonly property bool checkingPyrowavePlan: ownerPlay && codecManagesEncoder && !!gameTools && !spaceSession
+        && (toolsState.busy || planRefresh.running)
+    readonly property string pyrowaveSdrReason: ownerPlay && codecManagesEncoder && !spaceSession && plan.playable && toolsState.available && !checkingPyrowavePlan
+        && toolsState.host === hostId && toolsState.game === gameId ? (toolsState.plan || {}).pyrowaveSdrReason || "" : ""
+    property real playButtonImplicitHeight: 0
     readonly property var encoderChoices: [{ encoderBackend: "", label: "Host default", detail: "Let the PC choose its encoder." }].concat((toolsState.settings || {}).encoders || [])
     readonly property var presetChoices: [
         { profilePreference: "auto", label: "Auto", detail: "Use the host's automatic launch preset." },
@@ -98,8 +104,8 @@ FocusScope {
     readonly property real footerMargin: 24 * unit
     readonly property real footerGap: 12 * unit
     readonly property real footerActionWidth: footerStacked ? Math.max(0, width - 2 * footerMargin)
-        : Math.min(280 * unit, Math.max(0, (width - 2 * footerMargin - footerGap) / 2))
-    readonly property real footerActionHeight: Math.max(60 * unit, backButton.implicitHeight)
+        : Math.min((pyrowaveSdrReason ? 480 : 280) * unit, Math.max(0, (width - 2 * footerMargin - footerGap) / 2))
+    readonly property real footerActionHeight: Math.max(60 * unit, backButton.implicitHeight, playButtonImplicitHeight)
     readonly property real footerActionX: footerStacked ? footerMargin : width - footerMargin - footerActionWidth
     readonly property real footerActionY: height - footerMargin - footerActionHeight
     readonly property real footerReservedHeight: footerMargin + footerActionHeight * (footerStacked ? 2 : 1)
@@ -249,7 +255,7 @@ FocusScope {
             detail: overrides.faceButtonLayout ? "This game" : "Device default" },
         { key: "Host plan", value: toolsState.busy ? "Checking…" : ((toolsState.plan || {}).label || (toolsState.plan || {}).preset || "Not supplied"),
             detail: ((toolsState.plan || {}).fields || []).filter(f => f.key !== "target_fps"
-                && (!codecManagesEncoder || (f.key !== "preferred_codec" && f.key !== "hdr"))).map(hostPlanFact).join("\n")
+                && (!codecManagesEncoder || (f.key !== "preferred_codec" && (f.key !== "hdr" || f.value === "true")))).map(hostPlanFact).join("\n")
                 || (toolsState.copy || "The host confirms its settings when the game starts.") },
         { key: "Launch", value: modeLabel(configuration.launchMode), detail: spaceDestination ? "Uses this Space's launch settings."
             : configuration.launchMode === "default" ? (defaultRouteName ? defaultLaunchLabel + ": " + defaultRouteName : "Uses your PC's launch settings.")
@@ -328,10 +334,30 @@ FocusScope {
                 Keys.onLeftPressed: planSummary.forceActiveFocus()
             }
         }
-        Copy {
+        ColumnLayout {
             Layout.fillWidth: true
-            text: gameTitle + " · " + destinationName + " · " + hostName
-            color: NovaTheme.secondary
+            spacing: 3 * unit
+            Copy {
+                Layout.fillWidth: true
+                text: gameTitle + " · " + destinationName + " · " + hostName
+                color: NovaTheme.secondary
+            }
+            Copy {
+                objectName: "play-setup-stream-summary"
+                Layout.fillWidth: true
+                text: plan.videoLabel
+                    + " · " + plan.configuration.width + " × " + plan.configuration.height + " · " + plan.configuration.fps + " fps"
+                font.weight: Font.DemiBold
+            }
+            Copy {
+                objectName: "play-setup-pyrowave-notice"
+                Layout.fillWidth: true
+                text: codecManagesEncoder && !plan.playable ? plan.reason : checkingPyrowavePlan ? "Checking the PC’s stream plan…"
+                    : pyrowaveSdrReason ? "Your PC profile requests HDR. " + pyrowaveSdrReason : ""
+                visible: text.length > 0
+                font.pixelSize: 16 * unit * NovaTheme.fontScale
+                color: pyrowaveSdrReason || !plan.playable ? NovaTheme.warning : NovaTheme.secondary
+            }
         }
         Copy {
             Layout.fillWidth: true
@@ -577,8 +603,8 @@ FocusScope {
                 }
                 Copy {
                     Layout.fillWidth: true
-                    visible: notice.length > 0 || !launchModeAllowed || !plan.playable || plan.adjustment.length > 0
-                    text: (!plan.playable ? plan.reason : "") || (!launchModeAllowed
+                    visible: text.length > 0
+                    text: (!plan.playable && !codecManagesEncoder ? plan.reason : "") || (!launchModeAllowed
                         ? (launchPolicy.unavailableReason || "Refresh this PC to verify your saved launch mode, or choose " + defaultLaunchLabel + ".") : "") || notice || plan.adjustment
                     color: NovaTheme.warning
                     font.pixelSize: 16 * unit * NovaTheme.fontScale

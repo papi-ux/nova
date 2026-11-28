@@ -302,6 +302,16 @@ typedef struct {
     jint scratch_size;
 } pyrowave_session;
 
+JNIEXPORT jint JNICALL
+Java_com_papi_nova_binding_video_PyroWave_nativeHdrSurfaceSupport(JNIEnv *env, jclass clazz, jobject surface) {
+    (void) clazz;
+    ANativeWindow *window = ANativeWindow_fromSurface(env, surface);
+    if (!window) return -1;
+    int result = pyrowave_hdr_surface_support(window);
+    ANativeWindow_release(window);
+    return result;
+}
+
 /**
  * Make a renderer a stream can keep, and hand back a handle for it.
  *

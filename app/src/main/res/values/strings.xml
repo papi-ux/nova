@@ -461,7 +461,17 @@
     <string name="nova_play_setup_resolution_cannot_decode">Too big for this device to decode</string>
     <string name="nova_play_setup_resolution_pyrowave_need">PyroWave needs about %1$d Mbps at this size. Pick HEVC in Video Codec.</string>
     <string name="nova_play_setup_resolution_footer">Sizes come from the host presets, scaled from this device.</string>
-    <string name="nova_play_setup_codec_pyrowave_caption">Experimental. Needs host support and a fast network.</string>
+    <string name="nova_play_setup_codec_pyrowave_caption">Can reduce decode latency on fast local networks. Uses more bandwidth.</string>
+    <string name="nova_pyrowave_selection_changed">Your codec selection changed. Open Play Setup to review this launch.</string>
+    <string name="nova_pyrowave_host_no_codec">This host does not offer PyroWave.</string>
+    <string name="nova_pyrowave_host_unknown">Host support will be checked at launch.</string>
+    <string name="nova_pyrowave_use_sdr_launch">Use PyroWave in SDR for this launch</string>
+    <string name="nova_pyrowave_route_sdr">Your HDR setting stays on.</string>
+    <string name="nova_pyrowave_hdr_requested_sdr_route">HDR requested · SDR capture</string>
+    <string name="nova_pyrowave_codec_choices">Choose Auto, AV1, HEVC, H.264 or PyroWave.</string>
+    <string name="nova_pyrowave_hdr_requested">HDR requested · checked at launch</string>
+    <string name="nova_pyrowave_plan_format">PyroWave · %1$d × %2$d · %3$s FPS · %4$s</string>
+    <string name="nova_pyrowave_sdr_session_changed">A session is already running. Return to Nova to watch or resume it.</string>
     <!-- The key of a plan fact about an overlay the launch carries, such as MangoHUD. -->
     <string name="nova_play_setup_fact_overlay">Overlay</string>
     <string name="nova_play_setup_encoder">Encoder</string>
@@ -476,7 +486,7 @@
     <string name="nova_codec_detail_av1">The sharpest picture for its bitrate, where both devices support it. Experimental.</string>
     <string name="nova_codec_detail_hevc">HEVC, which most devices decode in hardware.</string>
     <string name="nova_codec_detail_h264">H.264 works almost everywhere, at a higher bitrate for the same picture.</string>
-    <string name="nova_play_setup_codec_pyrowave_detail">Experimental Vulkan codec. Requires matching host support and a fast network; never falls back to another codec.</string>
+    <string name="nova_play_setup_codec_pyrowave_detail">Can reduce decode latency on fast local networks. Uses more bandwidth than HEVC or AV1.</string>
     <string name="nova_play_setup_encoder_pyrowave">PyroWave · Vulkan</string>
     <string name="nova_play_setup_encoder_pyrowave_detail">Selected by PyroWave. Your encoder choice stays saved for other codecs.</string>
     <string name="nova_play_setup_encoder_host_default">Host default</string>
@@ -2107,6 +2117,8 @@
     <string name="nova_space_leave_caption">Ends this Space’s game session. Games, saves and sign-in stay in the Space.</string>
     <string name="pcview_card_hint_spaces">Spaces available. Change Space from the library.</string>
     <string name="nova_pyrowave_profile_unavailable">This host does not offer the PyroWave profile this build of Nova can decode. Both ends have to carry the same codec revision. Nothing is wrong with your network.</string>
+    <string name="nova_pyrowave_hdr_output_unsupported">PyroWave needs HDR10 for this stream. The selected screen cannot present it through Vulkan. Choose another screen, or start a new game in SDR.</string>
+    <string name="nova_pyrowave_hdr_output_unknown">Nova could not check HDR10 on the selected screen for this PyroWave stream. Select the screen you want to use and try again.</string>
     <string name="nova_pyrowave_bitrate_low">PyroWave asks for about %1$d Mbps at this resolution and frame rate. Every frame is a keyframe, so a smaller budget goes on the frame rather than on the detail.</string>
     <string name="wol_address_title">Wake-on-LAN address</string>
     <string name="wol_address_caption">Set the LAN MAC address used to wake this host.</string>

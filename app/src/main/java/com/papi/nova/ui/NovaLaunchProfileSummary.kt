@@ -88,6 +88,7 @@ data class NovaLaunchProfileSummary(
     val hdrReadiness: PolarisHdrReadiness = PolarisHdrReadiness.Unknown,
     /** That prediction as Play Setup's HDR fact says it, with this device's own request applied. */
     val hdrLine: NovaHdrReadinessLine? = null,
+    val showsPyroWavePlan: Boolean = false,
 )
 
 internal fun buildNovaLaunchProfileSummary(
@@ -114,9 +115,11 @@ internal fun buildNovaLaunchProfileSummary(
     // it read "Profile / 120 FPS" and dropped Launch's preset (in-game smoke #18).
     if (optimization.optString(PolarisV1.Optimization.SOURCE, "") == NovaLaunchStreamOverride.UNVERIFIED_SOURCE) return null
     val pinnedFps = if (clientFpsPinned && clientAskedFps > 0.0) clientAskedFps else 0.0
-    val hdrExpectation = launchHdrExpectation(optimization)
+    val hostExpectation = launchHdrExpectation(optimization)
+    val hdrExpectation = if (clientCodecLabel == "PyroWave" && (hostExpectation == PolarisHdrReadiness.Expected || hostExpectation == PolarisHdrReadiness.Unknown))
+        PolarisHdrReadiness.CheckedAtLaunch else hostExpectation
     if (optimization.optString(PolarisV1.Optimization.SOURCE, "").equals("deterministic_preset_v1", ignoreCase = true)) {
-        return buildDeterministicLaunchPresetSummary(text, optimization, pinnedFps, clientAskedFps, clientAskedHdr, clientCodecLabel)
+        return buildDeterministicLaunchPresetSummary(text, optimization, pinnedFps, clientAskedFps, clientAskedHdr, clientCodecLabel, hdrExpectation)
     }
     if (optimization.optString(PolarisV1.Optimization.SOURCE, "").equals(SPACE_LAUNCH_SOURCE, ignoreCase = true)) {
         return buildSpaceLaunchSummary(text, optimization, spaceName, clientAskedFps, clientAskedHdr)
@@ -345,8 +348,9 @@ private fun buildDeterministicLaunchPresetSummary(
     optimization: JSONObject,
     pinnedFps: Double,
     clientAskedFps: Double,
-    clientAskedHdr: Boolean? = null,
-    clientCodecLabel: String? = null,
+    clientAskedHdr: Boolean?,
+    clientCodecLabel: String?,
+    hdrExpectation: PolarisHdrReadiness,
 ): NovaLaunchProfileSummary? {
     val resolved = optimization.optJSONObject(PolarisV1.Optimization.RESOLVED_PROFILE) ?: return null
     if (resolved.optInt("policy_version", 0) != 1) return null
@@ -355,7 +359,6 @@ private fun buildDeterministicLaunchPresetSummary(
     val preset = normalized(resolved.optString("preset", optimization.optString(PolarisV1.Optimization.PRESET, "auto")))
     val presetLabel = resolved.optString("preset_label", "").takeIf { it.isNotBlank() }
         ?: ProfileName.Known(preferenceKind(preset)).say(text)
-    val hdrExpectation = launchHdrExpectation(optimization)
     val resolvedFields = resolvedLaunchFields(text, fields, clientAskedHdr, clientCodecLabel, hdrExpectation)
     val resolvedFps = resolvedFields.fps
     val effectiveFps = if (pinnedFps > 0.0) pinnedFps else resolvedFps
@@ -409,6 +412,7 @@ private fun buildDeterministicLaunchPresetSummary(
         resolvedTopologyLabel = resolvedTopologyLabel,
         profileLabel = presetLabel,
         profileDescription = profileDescription,
+        showsPyroWavePlan = resolvedFields.showsPyroWavePlan,
         hdrReadiness = hdrExpectation,
         hdrLine = novaHdrReadinessLine(text, hdrExpectation, clientAskedHdr),
     )
@@ -475,6 +479,7 @@ private data class ResolvedLaunchFields(
     val parts: List<String>,
     val fps: Double,
     val hdrNotRequested: Boolean,
+    val showsPyroWavePlan: Boolean,
 )
 
 private fun resolvedLaunchFields(
@@ -536,7 +541,8 @@ private fun resolvedLaunchFields(
             },
         )
     }
-    return ResolvedLaunchFields(selectedParts, resolvedFps, hdrNotRequested)
+    return ResolvedLaunchFields(selectedParts, resolvedFps, hdrNotRequested,
+        clientCodecLabel == "PyroWave" && width != null && height != null && resolvedFps > 0.0 && (predicted != null || hdrValue != null))
 }
 
 private fun buildHealthyPerformanceNoticeDetail(

@@ -14,6 +14,26 @@ import com.papi.nova.LimeLog
  */
 object PyroWave {
 
+    enum class HdrSurface { SUPPORTED, UNSUPPORTED, UNKNOWN }
+
+    /** Query this window on the connection thread. Never cache an output decision against the device. */
+    fun hdrSurface(surface: Surface?): HdrSurface {
+        if (!loaded || surface == null || !surface.isValid) return HdrSurface.UNKNOWN
+        val support = try {
+            nativeHdrSurfaceSupport(surface)
+        } catch (_: IllegalArgumentException) {
+            // Android may release the window between isValid and ANativeWindow_fromSurface.
+            return HdrSurface.UNKNOWN
+        }
+        return when (support) {
+            1 -> HdrSurface.SUPPORTED
+            0 -> HdrSurface.UNSUPPORTED
+            else -> HdrSurface.UNKNOWN
+        }
+    }
+
+    @JvmStatic private external fun nativeHdrSurfaceSupport(surface: Surface): Int
+
     /** What the device said when it was asked. */
     enum class Probe {
         /** Not asked yet. */

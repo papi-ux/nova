@@ -10,6 +10,7 @@ import com.papi.nova.manager.LaunchRefusalReason
 import com.papi.nova.manager.StreamSyncManager
 import com.papi.nova.preferences.PreferenceConfiguration
 import com.papi.nova.shadows.ShadowMoonBridge
+import com.papi.nova.ui.NovaDisplayResolutionChoice
 import com.papi.nova.ui.NovaLaunchStreamOverride
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -28,13 +29,19 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter.from
 @Config(sdk=[33],shadows=[ShadowMoonBridge::class])
 class GameTierDisplayTest {
     private fun explicitFpsLaunch(hostFps: Int, normalized: Boolean = false, honorLock: Boolean = true,
-        setupFps: Int? = 60): Pair<Any, List<Array<Any>>> {
+        setupFps: Int? = 60, resolution: NovaDisplayResolutionChoice? = null, pyrowaveSdr: Boolean = false): Pair<Any, List<Array<Any>>> {
         ShadowDisplayManager.setSupportedModes(0, mode(120f))
         val game = Robolectric.buildActivity(Game::class.java).get()
         game.prefConfig = PreferenceConfiguration().apply { bitrate = 30000 }
         ReflectionHelpers.setField(game, "appUUID", "fixture-game")
+        if (pyrowaveSdr) {
+            game.intent = android.content.Intent().putExtra(Game.EXTRA_PYROWAVE_SDR_LAUNCH, true)
+            game.prefConfig.videoFormat = PreferenceConfiguration.FormatOption.FORCE_PYROWAVE
+        }
         // Reproduce #454: the paired plan says 120, but Play Setup explicitly chose 60.
-        val setup = NovaLaunchStreamOverride.compose(response(), null, setupFps, 1920, 1080, 120)!!
+        val setup = NovaLaunchStreamOverride.compose(response(), resolution, setupFps, 1920, 1080, 120)!!
+        val size = StreamSyncManager.resolveAutoSafeResolution(1920, 1080, setup)
+        val requestedFps = if (resolution == null) 60f else StreamSyncManager.resolveAutoSafeTargetFps(60f, setup)
         ReflectionHelpers.setField(game, "launchOptimizationJson", setup.toString())
         val calls = mutableListOf<Array<Any>>()
         game.novaApiClient = Mockito.mock(PolarisApiClient::class.java) { invocation ->
@@ -44,13 +51,17 @@ class GameTierDisplayTest {
                     calls += invocation.arguments
                     val locked = invocation.arguments[10] as Boolean
                     val fps = if (locked && honorLock) hostFps else 120
+                    val width = if (locked && honorLock) invocation.arguments[7] as Int else 1920
+                    val height = if (locked && honorLock) invocation.arguments[8] as Int else 1080
                     response().apply {
                         val fields = getJSONObject("resolved_profile").getJSONObject("fields")
                         for (name in listOf("display_width", "display_height", "target_fps")) {
                             fields.getJSONObject(name).put("locked", locked)
                         }
                         fields.getJSONObject("target_fps").put("value", fps).put("normalized", normalized)
-                        fields.getJSONObject("display_mode").put("value", "1920x1080x$fps")
+                        fields.getJSONObject("display_width").put("value", width)
+                        fields.getJSONObject("display_height").put("value", height)
+                        fields.getJSONObject("display_mode").put("value", "${width}x${height}x$fps")
                     }
                 }
                 else -> Mockito.RETURNS_DEFAULTS.answer(invocation)
@@ -58,8 +69,15 @@ class GameTierDisplayTest {
         }
         val result = Game::class.java.declaredMethods.single { it.name == "loadLaunchOptimization" }
             .apply { isAccessible = true }
-            .invoke(game, "Fixture", false, 1920, 1080, 60f, false, false, false, "auto")
+            .invoke(game, "Fixture", false, size.width, size.height, requestedFps, false, false, false, "auto")
         return result to calls
+    }
+
+    @Test fun pyrowaveSdrRechecksTheHostWithTheSelectedSizeAndRate() {
+        val size = NovaDisplayResolutionChoice("half", "Half size", "640x360x30", "", "", false, false, true, false)
+        val (_, calls) = explicitFpsLaunch(30, setupFps = 30, resolution = size, pyrowaveSdr = true)
+        assertEquals(listOf<Any>(640, 360, 30f, true, false, "pyrowave"),
+            calls.single().slice(listOf(7, 8, 9, 10, 13, 18)))
     }
 
     @Test fun explicitSetup60IsLockedInTheFreshHostRequestAndRemains60() {

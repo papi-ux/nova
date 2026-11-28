@@ -4,6 +4,7 @@ import com.papi.nova.BuildConfig
 import com.papi.nova.LimeLog
 import com.papi.nova.hosts.NovaHostEvidence
 import com.papi.nova.nvstream.ConnectionContext
+import com.papi.nova.nvstream.StreamConfiguration
 import com.papi.nova.nvstream.jni.MoonBridge
 import com.papi.nova.utils.DeviceUtils
 import okhttp3.ConnectionPool
@@ -775,7 +776,7 @@ class NvHTTP @Throws(IOException::class) constructor(
                 "&additionalStates=1&sops=" + (if (enableSops) 1 else 0) +
                 "&rikey=" + bytesToHex(context.riKey!!.encoded) +
                 "&rikeyid=" + context.riKeyId +
-                (if (!enableHdr) "" else "&hdrMode=1&clientHdrCapVersion=0&clientHdrCapSupportedFlagsInUint32=0&clientHdrCapMetaDataId=NV_STATIC_METADATA_TYPE_1&clientHdrCapDisplayData=0x0x0x0x0x0x0x0x0x0x0") +
+                videoRangeQuery(streamConfig, verb, enableHdr, watchOnly) +
                 (if (context.sessionToken.isNullOrEmpty()) "" else "&sessiontoken=" + context.sessionToken) +
                 (if (watchOnly) "&watch=1" else "") +
                 "&virtualDisplay=" + (if (streamConfig.getVirtualDisplay()) 1 else 0) +
@@ -854,6 +855,18 @@ class NvHTTP @Throws(IOException::class) constructor(
     }
 
     companion object {
+        /** The media request may name PyroWave only for a fresh owner with an exclusive offer. */
+        internal fun videoRangeQuery(config: StreamConfiguration, verb: String, hdr: Boolean, watchOnly: Boolean): String {
+            val explicitPyroWave = verb == "launch" && !watchOnly &&
+                config.getWorkerProfileId().isEmpty() && config.offersOnlyPyroWave()
+            val codec = if (explicitPyroWave) "&videoCodec=pyrowave" else ""
+            return when {
+                hdr -> codec + "&hdrMode=1&clientHdrCapVersion=0&clientHdrCapSupportedFlagsInUint32=0&clientHdrCapMetaDataId=NV_STATIC_METADATA_TYPE_1&clientHdrCapDisplayData=0x0x0x0x0x0x0x0x0x0x0"
+                explicitPyroWave || config.getExplicitSdr() -> codec + "&hdrMode=0"
+                else -> ""
+            }
+        }
+
         @JvmStatic
         internal fun isServerInfoHttpFallbackAllowed(error: IOException): Boolean =
             error is HostHttpResponseException && error.getErrorCode() == 401

@@ -60,7 +60,8 @@ struct DeckLaunchRequest {
     int bitrateKbps = 20000;
     // Nonempty only after a fresh Polaris plan matches the reviewed SDR settings.
     std::string expectedTopology;
-    std::string videoCodec = "h264"; ///< local serverinfo admission only; never a URL parameter
+    std::string videoCodec = "h264"; ///< checked against fresh serverinfo before launch or resume
+    bool confirmPyrowaveSdr = false;
 };
 
 /// Build the request target (path plus query) for the launch or resume GET.

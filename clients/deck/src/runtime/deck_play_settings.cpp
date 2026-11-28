@@ -514,6 +514,7 @@ QVariantMap DeckPlaySettings::streamPlan(const QVariantMap& values, const QVaria
         effective.fps = rates.back().toMap().value("fps").toInt();
     QString pyrowaveUnavailable;
 #ifdef NOVA_DECK_BUILD_PYROWAVE
+    constexpr bool pyrowaveBuilt = true;
     if (spaceSession) pyrowaveUnavailable = "PyroWave is not available in Spaces. Choose Auto or H.264.";
     else if (!limits.pyrowave) {
         pyrowaveUnavailable = capabilities.value("pyrowaveUnavailableMessage").toString();
@@ -527,6 +528,7 @@ QVariantMap DeckPlaySettings::streamPlan(const QVariantMap& values, const QVaria
         pyrowaveUnavailable = "PyroWave Vulkan decoding is unavailable on this Linux device. Choose another codec.";
     else pyrowaveUnavailable = "This stream size exceeds this device's PyroWave decoder limits. Choose a smaller size or another codec.";
 #else
+    constexpr bool pyrowaveBuilt = false;
     pyrowaveUnavailable = "This Nova build does not include PyroWave. Install the standard Nova Linux package or choose another codec.";
 #endif
     const auto decoderRefusal = [&](const QString& codec) -> QString {
@@ -560,28 +562,32 @@ QVariantMap DeckPlaySettings::streamPlan(const QVariantMap& values, const QVaria
             .arg(effective.fps).arg(requested->fps);
     }
     QVariantList codecs;
-    for (const auto* codec : {"auto", "h264", "hevc"
-#ifdef NOVA_DECK_BUILD_PYROWAVE
-        , "pyrowave"
-#endif
-    }) {
+    const QString pyrowaveTradeoff = "Lower decode latency on fast local networks. Uses more bandwidth than HEVC.";
+    for (const auto* codec : {"auto", "h264", "hevc", "pyrowave"}) {
         const bool available = stream::selectSdrVideoFormat(codec, limits.h264, limits.hevc, videoSupport_, effective.width, effective.height, limits.pyrowave) != 0;
-        const QString label = QString(codec) == "auto" ? "Auto" : QString(codec) == "hevc" ? "HEVC" : QString(codec) == "pyrowave" ? "PyroWave · Experimental" : "H.264";
+        const QString label = QString(codec) == "auto" ? "Auto" : QString(codec) == "hevc" ? "HEVC" : QString(codec) == "pyrowave" ? "PyroWave" : "H.264";
         const QString detail = !available ? (QString(codec) == "pyrowave" ? pyrowaveUnavailable : spaceSession && QString(codec) == "hevc" ? "Spaces currently use H.264." : decoderRefusal(QString(codec)))
             : QString(codec) == "auto" ? "Prefer HEVC when both devices support it; otherwise use H.264."
-            : QString(codec) == "pyrowave" ? "High-bandwidth GPU codec for fast local networks. Requires matching Polaris support. SDR only."
+            : QString(codec) == "pyrowave" ? pyrowaveTradeoff + " Streams in SDR on Linux."
             : QString(codec) == "hevc" ? "Use HEVC for more efficient video compression. HDR is not available yet."
             : "Use H.264 for broad compatibility. HDR is not available yet.";
-        codecs.append(QVariantMap{{"videoCodec", codec}, {"label", label + (available || (QString(codec) == "pyrowave" && limits.pyrowave && pyrowaveProbe_ && !pyrowaveResult_) ? "" : " · Unavailable")}, {"detail", detail}});
+        const bool probePending = pyrowaveBuilt && QString(codec) == "pyrowave" && limits.pyrowave && pyrowaveProbe_ && !pyrowaveResult_;
+        const auto suffix = available ? "" : probePending ? (pyrowaveWorker_ ? " · Checking…" : "") : " · Unavailable";
+        QVariantMap choice{{"videoCodec", codec}, {"label", label + suffix},
+            {"detail", probePending && !pyrowaveWorker_ ? pyrowaveTradeoff + " Select to check this device." : detail}};
+        if (!pyrowaveBuilt && QString(codec) == "pyrowave") choice["available"] = false;
+        codecs.append(choice);
     }
     const QString codecDetail = requested && requested->videoCodec == "auto" && selectedFormat
         ? (selectedFormat == VIDEO_FORMAT_H265 ? "Auto selected HEVC. HDR is not available yet." : "Auto selected H.264; HEVC is unavailable for this stream.")
-        : effective.videoCodec == "pyrowave" ? "Uses the PC's Vulkan encoder. Your encoder preference stays saved for other codecs. Needs a fast local network and a higher bitrate for fine detail. SDR only; HDR is not supported."
+        : effective.videoCodec == "pyrowave" ? pyrowaveTradeoff + " Streams in SDR on Linux."
         : "HDR is not available yet.";
+    const QString codecLabel = effective.videoCodec == "pyrowave" ? "PyroWave" : effective.videoCodec == "hevc" ? "HEVC"
+        : effective.videoCodec == "auto" ? "Auto" : "H.264";
     return {{"configuration", effective.toMap()}, {"playable", reason.isEmpty()}, {"reason", reason},
         {"adjustment", reason.isEmpty() ? adjustment : QString{}}, {"resolutions", resolutions}, {"rates", rates},
         {"codecs", codecs}, {"codecDetail", codecDetail},
-        {"videoLabel", selectedFormat && effective.videoCodec == "pyrowave" ? "PyroWave · SDR" : selectedFormat == VIDEO_FORMAT_H265 ? "HEVC · SDR" : selectedFormat == VIDEO_FORMAT_H264 ? "H.264 · SDR" : "Codec unavailable"}, {"maxBitrateKbps", limits.manualMaximumKbps}, {"maxClientFps", deckMaxProfileFps}, {"displayMaxFps", displayMaxFps},
+        {"videoLabel", codecLabel + " · SDR"}, {"maxBitrateKbps", limits.manualMaximumKbps}, {"maxClientFps", deckMaxProfileFps}, {"displayMaxFps", displayMaxFps},
         {"displayLabel", displayKnown ? QString("%1 Hz display").arg(hz, 0, 'f', hz == std::floor(hz) ? 0 : 1)
                                       : QString("Display rate unknown")}};
 }

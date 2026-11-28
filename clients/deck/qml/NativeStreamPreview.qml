@@ -23,6 +23,7 @@ Popup {
     Timer {
         interval: 100; repeat: true; running: nativePreview.opened && nativePreview.autoStartRequested && !nativePreview.attempted
         onTriggered: {
+            if (playSetup.pyrowaveSdrReason) { nativePreview.autoStartRequested = false; return }
             if (++nativePreview.autoStartTicks > 200) { nativePreview.autoStartRequested = false; playSetup.error = nativePreview.resumeFromLibrary ? "Review these settings before resuming." : "Review these settings before starting from Steam."; return }
             if (nativePreviewAction.enabled) { nativePreview.autoStartRequested = false; nativePreview.autoStartAttempted = true; nativePreviewAction.clicked() }
         }
@@ -337,6 +338,8 @@ Popup {
             onConfigurationChanged: nativePreview.openingFocus = null
             hostSettingsController: nativePreview.hostSettingsController
             gameTools: nativePreview.gameTools
+            ownerPlay: !nativePreview.resumeFromLibrary
+            playButtonImplicitHeight: pyrowaveSdrReason ? nativePreviewAction.implicitHeight : 0
             anchors.fill: parent
             visible: !nativePreview.attempted
             settingsProvider: nativePreview.settingsProvider
@@ -480,10 +483,11 @@ Popup {
             }
             Label {
                 id: commandGame
+                objectName: "native-command-game"
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: commandTitle.bottom
                 anchors.leftMargin: 16 * nativePreview.unit; anchors.rightMargin: 16 * nativePreview.unit
                 anchors.topMargin: 6 * nativePreview.unit
-                text: reviewedGameTitle + " · " + reviewedHostName
+                text: reviewedGameTitle + " · " + reviewedHostName + "\nActive codec · " + nativePreview.streamMetric("codec")
                 textFormat: Text.PlainText
                 color: NovaTheme.secondary
                 font.pixelSize: 16 * nativePreview.unit * NovaTheme.fontScale
@@ -544,7 +548,7 @@ Popup {
                     Layout.fillWidth: true
                     objectName: "native-stream-overview"
                     readonly property var readings: session.hud || ({})
-                    text: (readings.fresh === true ? nativePreview.streamMetric("resolution") + " · " + nativePreview.streamMetric("codec")
+                    text: (readings.fresh === true ? nativePreview.streamMetric("resolution")
                         + " · " + (readings.incoming && readings.incoming !== "--" ? readings.incoming + " incoming FPS" : "FPS unavailable")
                         : "Stream readings unavailable")
                         + "\n" + (readings.hostFresh === true ? (readings.hdrCopy || "HDR unavailable") + " · " + (readings.fresh === true ? readings.healthLabel || "Health unavailable" : "Health unavailable · client feedback missing") : "Host feedback unavailable")
@@ -914,11 +918,12 @@ Popup {
                 : !nativePreview.attempted ? playSetup.footerActionY : parent.height - height - (recoveryAvailable ? 112 : 32) * nativePreview.unit
             width: nativePlaying ? commandHeader.buttonWidth : nativePreview.attempted ? 440 * nativePreview.unit : playSetup.footerActionWidth
             height: nativePlaying ? commandHeader.buttonHeight : nativePreview.attempted ? Math.max(60 * nativePreview.unit, implicitHeight) : Math.max(playSetup.footerActionHeight, implicitHeight)
-            text: nativeSessionState.sleeping ? "Waiting for wake" : !nativePreview.attempted ? (nativePreview.resumeFromLibrary ? "Resume" : "Play")
+            text: nativeSessionState.sleeping ? "Waiting for wake" : !nativePreview.attempted ? (nativePreview.resumeFromLibrary ? "Resume"
+                : playSetup.pyrowaveSdrReason ? "Use PyroWave in SDR for this launch" : "Play")
                 : nativePlaying ? (nativePreview.inputHandedOver ? "Close" : "Continue") : reconnectAvailable ? "Reconnect" : resumeAvailable ? "Resume game"
                 : nativeSessionState.busy ? (nativeSessionState.automaticReconnect ? "Cancel reconnect" : "Cancel connection") : nativePreview.returnLabel
             visible: !nativePlaying || session.controlsVisible
-            enabled: !nativeSessionState.sleeping && (nativePreview.attempted || (nativePreview.observedResumeAvailable && nativePreview.reviewValid && playSetup.launchModeAllowed && playSetup.setupAllowed && playSetup.plan.playable && (!presentationBridge || presentationBridge.ready)))
+            enabled: !nativeSessionState.sleeping && (nativePreview.attempted || (nativePreview.observedResumeAvailable && nativePreview.reviewValid && playSetup.launchModeAllowed && playSetup.setupAllowed && playSetup.plan.playable && !playSetup.checkingPyrowavePlan && (!presentationBridge || presentationBridge.ready)))
             opacity: enabled ? 1 : 0.45
             contentItem: Text {
                 text: nativePreviewAction.text
@@ -936,12 +941,13 @@ Popup {
                 border.width: nativePreviewAction.activeFocus ? 5 : 1
             }
             function activate() {
-                if (nativeSessionState.sleeping) return
+                if (!enabled) return
                 if (!nativePreview.attempted) {
                     if (presentationBridge && !presentationBridge.ready) return
                     if (!nativePreview.observedResumeAvailable || !nativePreview.reviewValid || !nativePreview.reviewCurrent || !playSetup.launchModeAllowed || !playSetup.plan.playable) return
                     nativePreview.attempted = nativePreview.resumeFromLibrary
                         ? resumeController.startConfigured(reviewedHostId, reviewedGameId, playSetup.plan.configuration)
+                        : playSetup.pyrowaveSdrReason ? session.startConfigured(reviewedHostId, reviewedGameId, playSetup.plan.configuration, true)
                         : session.startConfigured(reviewedHostId, reviewedGameId, playSetup.plan.configuration)
                     if (!nativePreview.attempted) playSetup.error = "Couldn't start this game. Return to the library and try again."
                     else {

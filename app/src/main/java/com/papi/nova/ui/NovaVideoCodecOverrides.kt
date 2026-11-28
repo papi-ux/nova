@@ -118,6 +118,10 @@ internal fun novaPlaySetupHostCodecRow(
     hostUnavailable: () -> com.papi.nova.api.PolarisCapabilities.PyrowaveUnavailable?,
     isCurrent: () -> Boolean,
     preview: (FormatOption) -> NovaPlaySetupPreview? = { null },
+    hostOffers: () -> Boolean? = { null },
+    selectedSummary: String? = null,
+    sdrReason: String? = null,
+    useSdrForLaunch: (() -> Unit)? = null,
     onSelect: (String?) -> Unit,
 ): NovaPlaySetupRowState {
     val values = context.resources.getStringArray(R.array.video_format_values)
@@ -127,10 +131,11 @@ internal fun novaPlaySetupHostCodecRow(
     val deviceStatus = if (options.any { it.first == "forcepyrowave" }) availability()
         else PyroWaveAvailability.Status.AVAILABLE
     val unavailableReason = hostUnavailable()?.message?.takeIf { it.isNotBlank() }
-        ?: PyroWaveAvailability.reason(context, deviceStatus)
+        ?: if (hostOffers() == false) context.getString(R.string.nova_pyrowave_host_no_codec)
+        else PyroWaveAvailability.reason(context, deviceStatus)
     fun canChoose(format: FormatOption?): Boolean = isCurrent() &&
         (format != FormatOption.FORCE_PYROWAVE ||
-            (hostUnavailable() == null && PyroWaveAvailability.canLaunch(format, availability())))
+            (hostUnavailable() == null && hostOffers() != false && PyroWaveAvailability.canLaunch(format, availability())))
     fun guarded(value: String?, format: FormatOption?): (() -> Unit)? =
         if (canChoose(format)) ({ if (canChoose(format)) onSelect(value) }) else null
     return NovaPlaySetupRowState(
@@ -139,8 +144,11 @@ internal fun novaPlaySetupHostCodecRow(
         value = if (selected == null) context.getString(R.string.nova_play_setup_codec_inherited,
             NovaVideoCodecOverrides.label(appSetting)) else options.firstOrNull { it.first == selected }?.second.orEmpty(),
         caption = if (effective == FormatOption.FORCE_PYROWAVE && unavailableReason.isNotEmpty())
-            unavailableReason else context.getString(if (effective == FormatOption.FORCE_PYROWAVE)
-                R.string.nova_play_setup_codec_pyrowave_caption else R.string.nova_play_setup_codec_caption),
+            listOfNotNull(selectedSummary, unavailableReason).joinToString(" ") else selectedSummary ?: context.getString(when {
+                effective == FormatOption.FORCE_PYROWAVE -> R.string.nova_play_setup_codec_pyrowave_caption
+                options.any { it.first == "forcepyrowave" } -> R.string.nova_pyrowave_codec_choices
+                else -> R.string.nova_play_setup_codec_caption
+            }),
         options = listOf(NovaPlaySetupOption(
             label = context.getString(R.string.nova_play_setup_codec_app_setting),
             value = NovaVideoCodecOverrides.label(appSetting),
@@ -153,14 +161,24 @@ internal fun novaPlaySetupHostCodecRow(
             val format = NovaVideoCodecOverrides.resolve(value, null)
             NovaPlaySetupOption(
                 label = label,
-                consequence = if (value == "forcepyrowave" && unavailableReason.isNotEmpty())
-                    unavailableReason else novaCodecOptionDetail(context, value),
+                consequence = when {
+                    value != "forcepyrowave" -> novaCodecOptionDetail(context, value)
+                    unavailableReason.isNotBlank() -> unavailableReason
+                    hostOffers() == null -> novaCodecOptionDetail(context, value) + " " +
+                        context.getString(R.string.nova_pyrowave_host_unknown)
+                    else -> novaCodecOptionDetail(context, value)
+                },
                 current = value == selected,
                 enabled = canChoose(format),
                 onSelect = guarded(value, format),
                 preview = format?.takeIf { it != FormatOption.AUTO }?.let(preview),
             )
-        },
+        } + listOfNotNull(useSdrForLaunch?.let { action ->
+            NovaPlaySetupOption(label = context.getString(R.string.nova_pyrowave_use_sdr_launch),
+                consequence = sdrReason.orEmpty(), onSelect = {
+                    if (canChoose(FormatOption.FORCE_PYROWAVE)) action()
+                })
+        }),
         overridden = selected != null,
         opensPage = true,
     )

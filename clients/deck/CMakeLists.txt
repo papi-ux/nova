@@ -1135,7 +1135,7 @@ if(NOVA_DECK_BUILD_QT_SHELL)
                 add_test(NAME nova_deck_stream_plan_route_test
                     COMMAND ${NOVA_DECK_TEST_XVFB_RUN} -a -s "-screen 0 1280x800x24"
                         ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/deck_library_navigation_test.py
-                        $<TARGET_FILE:nova-deck> --stream-plan)
+                        $<TARGET_FILE:nova-deck> --stream-plan --pyrowave-build=$<IF:$<BOOL:${NOVA_DECK_BUILD_PYROWAVE}>,on,off>)
                 set_tests_properties(nova_deck_stream_plan_route_test PROPERTIES TIMEOUT 80)
                 add_test(NAME nova_deck_audio_settings_route_test
                     COMMAND ${NOVA_DECK_TEST_XVFB_RUN} -a -s "-screen 0 1280x800x24"
@@ -1330,6 +1330,10 @@ if(NOVA_DECK_BUILD_QT_SHELL)
                 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
                 TIMEOUT 15)
             add_test(NAME nova_deck_native_preview_qml_test COMMAND nova_deck_native_preview_qml_test)
+            if(NOVA_DECK_BUILD_PYROWAVE)
+                add_test(NAME nova_deck_pyrowave_sdr_choice_qml_test COMMAND nova_deck_native_preview_qml_test --pyrowave-sdr-choice)
+                set_tests_properties(nova_deck_pyrowave_sdr_choice_qml_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+            endif()
             # The complete scenario sequence spends about 40 seconds in explicit
             # event-loop settling waits. Leave room for Qt work on CI workers.
             set_tests_properties(nova_deck_native_preview_qml_test PROPERTIES

@@ -28,6 +28,10 @@ class ShadowMoonBridge {
         fun CAPABILITY_SLICES_PER_FRAME(s: Byte): Int = 0
 
         @JvmStatic
+        @Implementation
+        fun getLaunchUrlQueryParameters(): String = ""
+
+        @JvmStatic
         fun getPendingAudioDuration(): Int = 0
 
         @JvmStatic

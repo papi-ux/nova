@@ -44,6 +44,8 @@ import com.papi.nova.preferences.GlPreferences
 import com.papi.nova.preferences.PreferenceConfiguration
 import com.papi.nova.profiles.ProfilesManager
 import com.papi.nova.runtime.BackgroundResumePolicy
+import com.papi.nova.binding.video.PyroWaveAvailability
+import com.papi.nova.binding.video.PyroWaveDecoderRenderer
 import com.papi.nova.runtime.DoctorTelemetryUploadGate
 import com.papi.nova.runtime.NovaRuntimeTasks
 import com.papi.nova.runtime.PolarisLiveStatusRefreshPolicy
@@ -395,6 +397,7 @@ private var launchResolvedProfileTrusted:Boolean = false
 private var novaHudLaunchPresetLabel:String = ""
 private val launchPolicyGateGeneration = AtomicLong(0L)
 private val launchPolicyGatePending = AtomicBoolean(false)
+private var pyrowaveLaunchIntent: Intent? = null
 private var launchPolicyHandoffRecreation:Boolean = false
 private data class LaunchOptimizationDecision(
 val optimization:JSONObject?,
@@ -955,6 +958,13 @@ finish()
 return
 }
 
+if (intent.getBooleanExtra(EXTRA_PYROWAVE_SDR_LAUNCH, false) &&
+    prefConfig.videoFormat != PreferenceConfiguration.FormatOption.FORCE_PYROWAVE) {
+    Toast.makeText(this, R.string.nova_pyrowave_selection_changed, Toast.LENGTH_LONG).show()
+    finish()
+    return
+}
+
 // Saved profiles and per-game overrides can bypass the picker. Refuse before creating a
 // renderer or starting any host connection, preserving the player's codec preference.
 if (prefConfig.videoFormat == PreferenceConfiguration.FormatOption.FORCE_PYROWAVE) {
@@ -1351,13 +1361,18 @@ if (!isOnExternalDisplay && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
 displaySupportsHdr10 = displaySupportsHdr10(currentDisplay!!.getHdrCapabilities())
 }
 
+if (prefConfig.videoFormat == PreferenceConfiguration.FormatOption.FORCE_PYROWAVE) pyrowaveLaunchIntent = Intent(intent)
+val pyrowaveSdrForLaunch = wantsPyroWaveSdrForLaunch()
+// Library Resume and replacement streams carry the observed owner's token. NvConnection checks
+// the token and app against paired serverinfo again before sending the resume.
+val ownedPyroWaveSdr = com.papi.nova.nvstream.PyroWaveSdrSessions(this).appliesToResume(getIntent(), serverCert, prefConfig.videoFormat)
 var willStreamHdr:Boolean = shouldRequestHdrStream(
-prefConfig!!.enableHdr,
+prefConfig!!.enableHdr && !pyrowaveSdrForLaunch && !ownedPyroWaveSdr,
 isOnExternalDisplay,
 Build.VERSION.SDK_INT,
 displaySupportsHdr10
 )
-if (shouldShowSdr10BitOptInToast(
+if (prefConfig.videoFormat != PreferenceConfiguration.FormatOption.FORCE_PYROWAVE && shouldShowSdr10BitOptInToast(
 prefConfig!!.enableHdr,
 isOnExternalDisplay,
 Build.VERSION.SDK_INT,
@@ -1659,11 +1674,8 @@ if (prefConfig!!.videoFormat == PreferenceConfiguration.FormatOption.FORCE_PYROW
         // codec hand back H.264 instead, which looks like it worked and is the hardest kind of wrong
         // to notice. The library refuses the session with a reason instead.
         //
-        // The ten bit formats only when this display can show HDR10, which is the same question the
-        // rest of Nova already asks before requesting an HDR stream. Asking for HDR on a panel that
-        // cannot present it would end the session at the swapchain, because an HDR stream has nothing
-        // to be shown as: the frames are PQ encoded BT.2020 and an sRGB surface makes them dark and
-        // oversaturated rather than merely different.
+        // Both ten-bit PyroWave profiles carry PQ. Once the host plan and output have settled,
+        // the selected Vulkan surface must accept that colour space before starting the stream.
         supportedVideoFormats = if (willStreamHdr)
         {
             MoonBridge.VIDEO_FORMAT_PYROWAVE_10BIT or MoonBridge.VIDEO_FORMAT_PYROWAVE_444_10BIT
@@ -1940,10 +1952,12 @@ displayHeight
 .setDisplayModeExplicit(workerLaunch == null && displayModeExplicit)
 .setMirrorDesktop(workerLaunch == null && mirrorDesktop)
 .setStreamMode(if (workerLaunch == null) streamMode else "")
+.setExplicitSdr(ownedPyroWaveSdr)
 .setEncoderBackend(if (workerLaunch == null) encoderBackend else "")
 .setExpectedEncoder(if (launchResolvedProfileTrusted && workerLaunch == null) encoderBackend else "")
 .setExpectedTopology(expectedLaunchTopology)
 .setForcePrivateAfterSteamClose(workerLaunch == null && forcePrivateAfterSteamClose)
+.setPyrowaveSdrForLaunch(pyrowaveSdrForLaunch && workerLaunch == null)
 .setResolutionScaleFactor(if (workerLaunch == null) prefConfig!!.resolutionScaleFactor else 100)
 .setApp(if (workerLaunch != null) NvApp(appName ?: "Space",
 com.papi.nova.manager.WorkerLaunchContract.APP_UUID, com.papi.nova.manager.WorkerLaunchContract.APP_ID, false) else app)
@@ -1979,10 +1993,13 @@ LimeLog.info("Nova: Space media contract ${workerLaunch.width}x${workerLaunch.he
 queuePolarisClientSettingsSnapshot(null)
 
  // Initialize the connection
-	        val newConn = NvConnection(getApplicationContext(),
+val hdrOutputCheck = (decoderRenderer as? PyroWaveDecoderRenderer)?.let { renderer ->
+    { formats: Int -> PyroWaveAvailability.outputRefusal(formats, renderer::hdrSurface)?.let { getString(it) } }
+}
+val newConn = NvConnection(getApplicationContext(),
 ComputerDetails.AddressTuple(host ?: "", port),
 httpsPort, uniqueId ?: "", config,
-PlatformBinding.getCryptoProvider(this), serverCert)
+PlatformBinding.getCryptoProvider(this), serverCert, hdrOutputCheck)
 conn = newConn
 newConn.setWatchOnlyRequested(watchOnlyRequested)
 newConn.setTenBitAbility(
@@ -3233,7 +3250,10 @@ launchOptimizationJson?.let(::JSONObject), requestedFps)
 // Re-resolve a Play Setup pin as caller intent, never as a trusted client-edited response.
 // The existing API locks a complete display mode; use the dimensions already reviewed
 // in Play Setup. High FPS already has a host-side cadence lock without locking dimensions.
-val explicitDisplayLock = displayLocked ||
+val sdrResolutionPin = wantsPyroWaveSdrForLaunch() && runCatching {
+    NovaLaunchStreamOverride.hasExplicitResolutionOverride(launchOptimizationJson?.let(::JSONObject), requestedWidth, requestedHeight)
+}.getOrDefault(false)
+val explicitDisplayLock = displayLocked || sdrResolutionPin ||
 (explicitFpsOverride && !preference.equals("high_fps", ignoreCase = true))
 val callerRequest = com.papi.nova.manager.LaunchOptimizationRequestEnvelope(
 width = requestedWidth,
@@ -3253,7 +3273,8 @@ callerRequest,
 null,
 false
 )
-if (!launchOptimizationJson.isNullOrBlank())
+// An SDR retry keeps the display pins above. Its old HDR answer cannot settle this request.
+if (!wantsPyroWaveSdrForLaunch() && !launchOptimizationJson.isNullOrBlank())
 {
 try
 {
@@ -3343,7 +3364,10 @@ hdr = requestedHdr,
 clientMaxFps = getMaxSupportedRefreshRate(streamingDisplay),
 launchBounded = true,
 encoderBackend = encoderBackend,
-manualBitrateMaximumKbps = observedManualMaximumKbps)
+manualBitrateMaximumKbps = observedManualMaximumKbps,
+codec = if (prefConfig.videoFormat == PreferenceConfiguration.FormatOption.FORCE_PYROWAVE &&
+    !com.papi.nova.manager.WorkerLaunchContract.isProfileApp(safeAppIdentity))
+    com.papi.nova.api.hdrQueryCodec(prefConfig.videoFormat) else "")
 }
 catch (e:com.papi.nova.api.PolarisApiRejectedException)
 {
@@ -5949,6 +5973,11 @@ this@Game.runOnUiThread({ Toast.makeText(this@Game, e!!.message, Toast.LENGTH_LO
 }
 }
 override fun stageFailed(stage:String, portFlags:Int, errorCode:Int):Boolean {
+conn?.lastOutputRefusal?.let { reason ->
+    LimeLog.warning("PyroWave: launch refused: $reason")
+    showNovaLaunchIssueSheet(reason)
+    return false
+}
 // A 503 is the host answering and refusing, so the network reached it. "Failed to start RTSP
 // handshake (error 503)" and a list of firewall ports sent someone to fix a network that worked;
 // Mirror Desktop with PyroWave can be refused when a KDE HDR desktop cannot be read.
@@ -6075,17 +6104,35 @@ spinner = null
 // The startup card stayed up behind the page and ghosted through it.
 novaProgressOverlay?.dismiss()
 val surfaces = novaSurfaces
+val sdrAfterCaptureRefusal = !spaceSession && conn?.attemptedFreshPyroWaveHdr == true &&
+    conn?.lastHostRefusal?.code == com.papi.nova.ui.NovaPyroWaveLaunch.HDR_CAPTURE_REFUSAL
 val page = novaLaunchIssuePage(
 context = this,
 key = LAUNCH_ISSUE_PAGE,
 message = message,
 space = spaceSession,
 refusal = if (spaceSession) conn?.lastHostRefusal else null,
+usePyroWaveSdr = if (sdrAfterCaptureRefusal) ({
+    val retryIntent = Intent(pyrowaveLaunchIntent ?: intent)
+    retryIntent.removeExtra(EXTRA_RECONNECT_REQUESTED)
+    retryIntent.removeExtra(EXTRA_RECONNECT_ATTEMPT)
+    retryIntent.putExtra(EXTRA_PYROWAVE_SDR_LAUNCH, true)
+    setIntent(retryIntent)
+    launchPolicyHandoffRecreation = true
+    recreate()
+}) else null,
 retry = if (spaceSession) {
 {
 NovaSpaceRetrySignal.mark(this@Game, this@Game.getIntent().getStringExtra(EXTRA_PC_UUID), host ?: this@Game.getIntent().getStringExtra(EXTRA_HOST), appUUID?.takeIf { it.isNotBlank() } ?: appId.toString())
 finish()
 }
+} else if (conn?.lastOutputRefusal != null) {
+    {
+        // Retry the same Play, Watch or Resume request on the current output. Keep its
+        // ownership fence and force the ordinary launch policy to resolve again.
+        launchPolicyHandoffRecreation = true
+        recreate()
+    }
 } else {
 { relaunchStream() }
 },
@@ -6103,6 +6150,14 @@ if (!getIntent().getBooleanExtra(EXTRA_RECONNECT_REQUESTED, false))
 com.papi.nova.ui.NovaHaptics.play(this, window.decorView, com.papi.nova.ui.NovaHapticCue.REFUSED)
 }
 }
+
+private fun wantsPyroWaveSdrForLaunch(): Boolean =
+    intent.getBooleanExtra(EXTRA_PYROWAVE_SDR_LAUNCH, false) &&
+        prefConfig.videoFormat == PreferenceConfiguration.FormatOption.FORCE_PYROWAVE &&
+        !intent.getBooleanExtra(EXTRA_WATCH_ONLY, false) && !intent.getBooleanExtra(EXTRA_RESUME_EXISTING, false) &&
+        !intent.getBooleanExtra(EXTRA_RECONNECT_REQUESTED, false) && intent.getIntExtra(EXTRA_RECONNECT_ATTEMPT, 0) == 0 &&
+        !com.papi.nova.manager.WorkerLaunchContract.isProfileApp(intent.getStringExtra(EXTRA_APP_UUID)
+            ?: intent.getIntExtra(EXTRA_APP_ID, 0).toString())
 
 private fun finishSecondScreen() {
  // Otherwise screen stays connected but not working with no way of quitting it
@@ -7951,13 +8006,24 @@ launchReplacementStream(0)
 // the automatic path carries its attempt count into the next Game, which is how the budget in
 // ConnectionResilienceManager survives a relaunch; someone asking again starts with a fresh one.
 private fun launchReplacementStream(reconnectAttempt:Int) {
-var relaunchIntent:Intent = Intent(getIntent())
+val original = pyrowaveLaunchIntent
+val sdrToken = conn?.acceptedPyroWaveSdrToken ?: original?.takeIf {
+    it.getBooleanExtra(EXTRA_RESUME_EXISTING, false) &&
+        com.papi.nova.nvstream.PyroWaveSdrSessions(this).appliesToResume(it, serverCert, prefConfig.videoFormat)
+}?.getStringExtra(EXTRA_EXPECTED_SESSION_TOKEN)
+val relaunchIntent = Intent(if (!sdrToken.isNullOrBlank()) original ?: intent else intent)
 relaunchIntent.setClass(getApplicationContext(), Game::class.java)
 relaunchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
 relaunchIntent.removeExtra(EXTRA_LAUNCH_OPTIMIZATION)
 relaunchIntent.removeExtra(EXTRA_RECOVERY_RUN_ID)
 relaunchIntent.removeExtra(EXTRA_RESUME_EXISTING)
+relaunchIntent.removeExtra(EXTRA_PYROWAVE_SDR_LAUNCH)
 relaunchIntent.removeExtra(EXTRA_RECONNECT_ATTEMPT)
+if (!sdrToken.isNullOrBlank()) {
+    relaunchIntent.putExtra(EXTRA_RESUME_EXISTING, true)
+    relaunchIntent.putExtra(EXTRA_EXPECTED_SESSION_TOKEN, sdrToken)
+    relaunchIntent.putExtra(EXTRA_EXPECTED_SESSION_OWNED, true)
+}
 // Local only: this launch replaces an earlier connection at the user's or the resilience path's
 // request. It says a reconnect was requested, not that media came back.
 relaunchIntent.putExtra(EXTRA_RECONNECT_REQUESTED, true)
@@ -8265,6 +8331,7 @@ private const val RTSP_SERVICE_UNAVAILABLE = 503
  const val EXTRA_MIRROR_DESKTOP:String = "MirrorDesktop"
 const val EXTRA_FORCE_PRIVATE_AFTER_STEAM_CLOSE:String = "ForcePrivateAfterSteamClose"
  const val EXTRA_WATCH_ONLY:String = "WatchOnly"
+ const val EXTRA_PYROWAVE_SDR_LAUNCH = "PyroWaveSdrForLaunch"
  const val EXTRA_LAUNCH_PROFILE_UUID:String = "LaunchProfileUuid"
  const val EXTRA_STREAM_WIDTH:String = "StreamWidth"
  const val EXTRA_STREAM_HEIGHT:String = "StreamHeight"

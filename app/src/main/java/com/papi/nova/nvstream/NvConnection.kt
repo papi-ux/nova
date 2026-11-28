@@ -34,7 +34,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import kotlin.math.min
 
-class NvConnection(
+class NvConnection @JvmOverloads constructor(
     private val appContext: Context,
     host: ComputerDetails.AddressTuple,
     httpsPort: Int,
@@ -42,12 +42,28 @@ class NvConnection(
     config: StreamConfiguration,
     private val cryptoProvider: LimelightCryptoProvider,
     serverCert: X509Certificate?,
+    private val checkLaunchOutput: ((Int) -> String?)? = null,
 ) {
     private val context: ConnectionContext = ConnectionContext()
 
     /** The host's explanation for the last refused launch, for the launch sheet; null when it sent none. */
     @Volatile
     var lastHostRefusal: HostRefusal? = null
+
+    @Volatile var lastOutputRefusal: String? = null
+        private set
+
+    @Volatile var acceptedPyroWaveSdrToken: String? = null
+        private set
+
+    /** A typed refusal can offer SDR only when the failed verb was a fresh PyroWave HDR launch. */
+    var attemptedFreshPyroWaveHdr = false
+        private set
+
+    private fun outputReady(): Boolean {
+        lastOutputRefusal = checkLaunchOutput?.invoke(context.streamConfig!!.getSupportedVideoFormats())
+        return lastOutputRefusal == null
+    }
 
     // This attempt's authenticated serverinfo, never the descriptive offline cache. Used only
     // to explain a host's 403, after the host has decided; it cannot authorize an operation.
@@ -184,6 +200,8 @@ class NvConnection(
     @Throws(XmlPullParserException::class, IOException::class)
     private fun startApp(): Boolean {
         lastHostRefusal = null
+        attemptedFreshPyroWaveHdr = false
+        lastOutputRefusal = null
         currentHostEvidence = null
         permissionAttempt = null
         val streamConfig = context.streamConfig!!
@@ -214,6 +232,8 @@ class NvConnection(
         context.serverCodecModeSupport = h.getServerCodecModeSupport(serverInfo).toInt()
         val currentToken = h.getCurrentGameSessionToken(serverInfo)
         val currentOwner = h.getCurrentGameOwned(serverInfo)
+        PyroWaveSdrSessions(appContext).observe(context.serverCert, uniqueId, h.getCurrentGame(serverInfo),
+            h.getCurrentGameUUID(serverInfo), currentToken, currentOwner)
         val expectedToken = streamConfig.getExpectedSessionToken()
         if (expectedToken != null) {
             val expectedApp = streamConfig.getApp()
@@ -302,6 +322,10 @@ class NvConnection(
 
         val currentGameUuid = h.getCurrentGameUUID(serverInfo)
         if (h.getCurrentGame(serverInfo) != 0 || !currentGameUuid.isNullOrEmpty()) {
+            if (streamConfig.pyrowaveSdrForLaunch) {
+                listener.displayMessage(appContext.getString(com.papi.nova.R.string.nova_pyrowave_sdr_session_changed))
+                return false
+            }
             try {
                 if (h.getCurrentGame(serverInfo) == app!!.appId || Objects.equals(currentGameUuid, app.appUUID)) {
                     if (java.lang.Boolean.FALSE == context.currentGameOwnedByClient) {
@@ -335,7 +359,7 @@ class NvConnection(
                         return quitAndLaunch(h, context)
                     }
                     if (!resumeOrJoin(h, context, app)) {
-                        if (!watchRefusalExplained) {
+                        if (!watchRefusalExplained && lastOutputRefusal == null) {
                             listener.displayMessage(
                                 if (context.watchOnlyRequested) {
                                     "Failed to join active stream"
@@ -416,6 +440,7 @@ class NvConnection(
      */
     @Throws(IOException::class, XmlPullParserException::class)
     private fun resumeOrJoin(h: NvHTTP, context: ConnectionContext, app: NvApp): Boolean {
+        if (!outputReady()) return false
         permissionAttempt = currentHostEvidence?.let { it to NovaHostFeature.WATCH }
         try {
             return h.launchApp(context, "resume", app.appUUID, app.appId, context.negotiatedHdr, context.watchOnlyRequested)
@@ -429,6 +454,7 @@ class NvConnection(
                 return false
             }
         }
+        if (!outputReady()) return false
         return h.launchApp(context, "resume", app.appUUID, app.appId, context.negotiatedHdr, true)
     }
 
@@ -513,6 +539,8 @@ class NvConnection(
             return false
         }
 
+        if (!outputReady()) return false
+
         try {
             if (!h.quitApp(context.sessionToken)) {
                 listener.displayMessage("Failed to quit previous session! You must quit it manually")
@@ -587,13 +615,19 @@ class NvConnection(
         }
 
         val app = streamConfig.getApp()!!
+        if (!outputReady()) return false
         if (streamConfig.getWorkerProfileId().isNotEmpty()) listener.stageStarting("space_starting")
         permissionAttempt = currentHostEvidence?.let { it to NovaHostFeature.LAUNCH }
+        attemptedFreshPyroWaveHdr = streamConfig.offersOnlyPyroWave() && context.negotiatedHdr
         if (!h.launchApp(context, "launch", app.appUUID, app.appId, context.negotiatedHdr, false)) {
             listener.displayMessage("Failed to launch application")
             return false
         }
 
+        if (streamConfig.pyrowaveSdrForLaunch && streamConfig.offersOnlyPyroWave() && !context.negotiatedHdr) {
+            acceptedPyroWaveSdrToken = context.sessionToken
+            PyroWaveSdrSessions(appContext).accepted(context.serverCert, uniqueId, app.appId, app.appUUID, context.sessionToken)
+        }
         LimeLog.info("Launched new game session")
         if (streamConfig.getWorkerProfileId().isNotEmpty()) listener.stageStarting("space_connecting")
 

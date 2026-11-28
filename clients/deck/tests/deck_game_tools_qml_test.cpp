@@ -176,7 +176,9 @@ int main(int argc,char** argv) {
     check(settings.load("host","game")["configuration"].toMap()["videoCodec"]=="pyrowave","capability withdrawal erased codec preference");
     chooseCodec("h264");
 #else
-    for (const auto& choice:codecChoices()) check(choice.toMap()["videoCodec"]!="pyrowave","disabled build offered PyroWave");
+    const auto pyroChoice = codecChoices().last().toMap();
+    check(pyroChoice["videoCodec"] == "pyrowave" && pyroChoice["available"] == false && pyroChoice["detail"].toString().contains("build"),
+        "disabled build hid PyroWave or offered to start it");
 #endif
     check(settings.saveChoice("host","game",{{"encoderBackend","vaapi"}}),"final encoder reset failed");
     QMetaObject::invokeMethod(setup,"prepare"); wait([&]{return !tools.busy();});

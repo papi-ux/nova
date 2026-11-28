@@ -192,6 +192,7 @@ object ServerHelper {
         encoderBackend: String = "",
         faceButtonLayout: String = "",
         launchProfileUuid: String? = null,
+        pyrowaveSdrForLaunch: Boolean = false,
     ): Intent {
         // A network rule's profile applies to this launch only; the display choice below must
         // come from the same settings Game will read.
@@ -223,6 +224,7 @@ object ServerHelper {
             Intent(parent, Game::class.java)
         }
 
+        if (pyrowaveSdrForLaunch && !watchOnly) gameIntent.putExtra(Game.EXTRA_PYROWAVE_SDR_LAUNCH, true)
         gameIntent.putExtra(Game.EXTRA_HOST, host)
         gameIntent.putExtra(Game.EXTRA_PORT, port)
         gameIntent.putExtra(Game.EXTRA_HTTPS_PORT, httpsPort)
@@ -464,6 +466,7 @@ object ServerHelper {
         encoderBackend: String = "",
         faceButtonLayout: String = "",
         launchProfileUuid: String? = null,
+        pyrowaveSdrForLaunch: Boolean = false,
     ) {
         parent.getSharedPreferences("nova_prefs", Context.MODE_PRIVATE).edit()
             .putInt("last_played_$pcUuid", app.appId)
@@ -494,6 +497,7 @@ object ServerHelper {
             encoderBackend = encoderBackend,
             faceButtonLayout = faceButtonLayout,
             launchProfileUuid = launchProfileUuid,
+            pyrowaveSdrForLaunch = pyrowaveSdrForLaunch,
         )
         parent.startActivity(intent)
         NovaThemeManager.applyFadeTransition(parent)

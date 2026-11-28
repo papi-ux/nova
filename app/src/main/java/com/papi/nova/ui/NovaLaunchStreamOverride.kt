@@ -16,6 +16,15 @@ object NovaLaunchStreamOverride {
      */
     const val UNVERIFIED_SOURCE = "nova_explicit_launch_unverified_v1"
 
+    fun hasExplicitResolutionOverride(raw: JSONObject?, requestedWidth: Int, requestedHeight: Int): Boolean {
+        if (raw == null || raw.optString("display_planner_choice").isBlank() ||
+            !StreamSyncManager.hasTrustedResolvedProfile(raw)) return false
+        val size = StreamSyncManager.resolveAutoSafeResolution(0, 0, raw)
+        return size.width == requestedWidth && size.height == requestedHeight &&
+            StreamSyncManager.resolvedFieldIsLocked(raw, "display_width") == true &&
+            StreamSyncManager.resolvedFieldIsLocked(raw, "display_height") == true
+    }
+
     /** Caller intent only: Game must still obtain and validate a fresh host response. */
     fun hasExplicitFpsOverride(raw: JSONObject?, requestedFps: Float): Boolean {
         if (requestedFps <= 0f || !requestedFps.isFinite() ||

@@ -2,6 +2,7 @@
 
 #include "pyrowave_renderer_c.h"
 #include "pyrowave_packet_guard.h"
+#include "pyrowave_surface_format.h"
 
 #include "shaders/present_frag_spv.h"
 #include "shaders/present_vert_spv.h"
@@ -51,9 +52,9 @@ namespace nova_vk {
   X(vkWaitForFences) X(vkResetFences) X(vkQueueSubmit)
 
 #define NOVA_VK_INSTANCE_FUNCTIONS(X) \
-  X(vkCreateAndroidSurfaceKHR) X(vkDestroySurfaceKHR) \
+  X(vkDestroySurfaceKHR) \
   X(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) X(vkGetPhysicalDeviceSurfaceFormatsKHR) \
-  X(vkGetPhysicalDeviceSurfacePresentModesKHR) X(vkGetPhysicalDeviceSurfaceSupportKHR) \
+  X(vkGetPhysicalDeviceSurfacePresentModesKHR) \
   X(vkGetPhysicalDeviceMemoryProperties)
 
 #define NOVA_VK_DECLARE(name) PFN_##name name = nullptr;
@@ -94,6 +95,26 @@ namespace nova_vk {
         return ok;
       }
     };
+
+    // The launch probe owns its instance. It never overwrites a live renderer's device dispatch.
+    bool create_window_surface(const device_t &device, ANativeWindow *window, VkSurfaceKHR &surface) {
+      auto get = device.get_instance_proc_addr();
+      auto create = reinterpret_cast<PFN_vkCreateAndroidSurfaceKHR>(get(device.instance, "vkCreateAndroidSurfaceKHR"));
+      auto support = reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceSupportKHR>(
+        get(device.instance, "vkGetPhysicalDeviceSurfaceSupportKHR"));
+      if (!create || !support) return false;
+
+      VkAndroidSurfaceCreateInfoKHR info = {};
+      info.sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR;
+      info.window = window;
+      if (create(device.instance, &info, nullptr, &surface) != VK_SUCCESS) {
+        LOGW("could not make a Vulkan surface from this window");
+        return false;
+      }
+
+      VkBool32 supported = VK_FALSE;
+      return support(device.physical_device, device.graphics_family, surface, &supported) == VK_SUCCESS && supported;
+    }
 
     api_t vk;
 
@@ -164,7 +185,7 @@ namespace nova_vk {
       return false;
     }
 
-    if (!create_surface(native_window) || !create_swapchain() || !create_render_pass() ||
+    if (!create_window_surface(device, native_window, surface) || !create_swapchain() || !create_render_pass() ||
         !create_planes() || !create_descriptors() || !create_pipeline() || !create_frame_resources() ||
         !create_decoder()) {
       destroy();
@@ -329,72 +350,17 @@ namespace nova_vk {
     timing_window_ns = now;
   }
 
-  bool renderer_t::create_surface(ANativeWindow *native_window) {
-    VkAndroidSurfaceCreateInfoKHR info = {};
-    info.sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR;
-    info.window = native_window;
-    if (vk.vkCreateAndroidSurfaceKHR(device.instance, &info, nullptr, &surface) != VK_SUCCESS) {
-      LOGW("could not make a Vulkan surface from this window");
-      return false;
-    }
-
-    VkBool32 supported = VK_FALSE;
-    vk.vkGetPhysicalDeviceSurfaceSupportKHR(device.physical_device, device.graphics_family, surface, &supported);
-    if (!supported) {
-      LOGW("the graphics queue cannot present to this surface");
-      return false;
-    }
-    return true;
-  }
-
   bool renderer_t::create_swapchain() {
     VkSurfaceCapabilitiesKHR caps = {};
     if (vk.vkGetPhysicalDeviceSurfaceCapabilitiesKHR(device.physical_device, surface, &caps) != VK_SUCCESS) {
       return false;
     }
 
-    uint32_t count = 0;
-    vk.vkGetPhysicalDeviceSurfaceFormatsKHR(device.physical_device, surface, &count, nullptr);
-    if (count == 0) {
+    VkSurfaceFormatKHR chosen = {};
+    if (select_surface_format(vk.vkGetPhysicalDeviceSurfaceFormatsKHR, device.physical_device, surface, hdr, chosen)
+        != surface_format_result::supported) {
+      LOGW("could not select a surface format for %s", hdr ? "HDR10" : "SDR");
       return false;
-    }
-    std::vector<VkSurfaceFormatKHR> formats(count);
-    vk.vkGetPhysicalDeviceSurfaceFormatsKHR(device.physical_device, surface, &count, formats.data());
-
-    // For HDR the surface has to offer ten bits a channel and the ST.2084 colour space, and if it
-    // does not there is nothing sensible to fall back to: the frames arriving are PQ encoded BT.2020,
-    // and presenting them to an sRGB swapchain shows a dark, oversaturated picture that looks like the
-    // stream is broken. So this fails, the renderer says why, and the session ends with a reason.
-    //
-    // Android reports this colour space only when the instance asked for VK_EXT_swapchain_colorspace,
-    // which the device does when it is created for presentation.
-    bool found = false;
-    VkSurfaceFormatKHR chosen = formats.front();
-    if (hdr) {
-      for (const auto &format : formats) {
-        if (format.colorSpace != VK_COLOR_SPACE_HDR10_ST2084_EXT) {
-          continue;
-        }
-        if (format.format == VK_FORMAT_A2B10G10R10_UNORM_PACK32 ||
-            format.format == VK_FORMAT_A2R10G10B10_UNORM_PACK32 ||
-            format.format == VK_FORMAT_R16G16B16A16_SFLOAT) {
-          chosen = format;
-          found = true;
-          break;
-        }
-      }
-      if (!found) {
-        LOGW("this surface cannot present HDR10, and an HDR stream has nothing else to be shown as");
-        return false;
-      }
-    } else {
-      for (const auto &format : formats) {
-        if (format.format == VK_FORMAT_R8G8B8A8_UNORM || format.format == VK_FORMAT_B8G8R8A8_UNORM) {
-          chosen = format;
-          found = true;
-          break;
-        }
-      }
     }
     swapchain_format = chosen.format;
     swapchain_colour_space = chosen.colorSpace;
@@ -479,6 +445,7 @@ namespace nova_vk {
       return false;
     }
 
+    uint32_t count = 0;
     vk.vkGetSwapchainImagesKHR(device.device, swapchain, &count, nullptr);
     swapchain_images.resize(count);
     vk.vkGetSwapchainImagesKHR(device.device, swapchain, &count, swapchain_images.data());
@@ -1659,7 +1626,30 @@ namespace nova_vk {
     device.destroy();
   }
 
+  surface_format_result probe_hdr_surface(ANativeWindow *window) {
+    device_t device;
+    if (!window || !device.select_physical_device(true)) return surface_format_result::unknown;
+    auto get = device.get_instance_proc_addr();
+    auto destroy = reinterpret_cast<PFN_vkDestroySurfaceKHR>(get(device.instance, "vkDestroySurfaceKHR"));
+    auto enumerate = reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceFormatsKHR>(
+      get(device.instance, "vkGetPhysicalDeviceSurfaceFormatsKHR"));
+    if (!destroy || !enumerate) return surface_format_result::unknown;
+
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
+    auto result = surface_format_result::unknown;
+    if (create_window_surface(device, window, surface)) {
+      VkSurfaceFormatKHR chosen = {};
+      result = select_surface_format(enumerate, device.physical_device, surface, true, chosen);
+    }
+    if (surface) destroy(device.instance, surface, nullptr);
+    return result;
+  }
+
 }  // namespace nova_vk
+
+extern "C" int pyrowave_hdr_surface_support(ANativeWindow *window) {
+  return static_cast<int>(nova_vk::probe_hdr_surface(window));
+}
 
 extern "C" void *pyrowave_renderer_create(ANativeWindow *window, uint32_t width, uint32_t height,
                                           bool chroma_444, bool hdr, int32_t sgsr_request) {

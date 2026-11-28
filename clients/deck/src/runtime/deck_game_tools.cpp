@@ -171,16 +171,22 @@ bool DeckGameTools::start(const QString& action, QVariantMap values) {
                 job->copy = "Steam launch settings changed. Review the current choice, then try again."; return;
             }
             if (job->action == "review") {
-                if (job->values.value("videoCodec") == "pyrowave") {
+                const bool pyrowave = job->values.value("videoCodec") == "pyrowave";
+                if (pyrowave) {
                     const auto advice=target->request(game,"bitrateAdvice",job->values,cancelled);
                     if (cancelled()) return;
                     if (advice.ok()) job->advice=*advice.value;
                 }
                 const auto settings = target->request(game, "settings", {}, cancelled);
                 if (cancelled()) return;
-                if (!settings.ok()) { job->copy = failure(settings, false); return; }
-                job->settings = *settings.value;
-                const auto plan = target->request(game, "plan", job->values, cancelled);
+                if (settings.ok()) job->settings = *settings.value;
+                else if (!pyrowave || (settings.status != DeckPolarisRequestStatus::MalformedBody &&
+                         settings.httpStatus != 404 && settings.httpStatus != 501)) {
+                    job->copy = failure(settings, false); return;
+                }
+                // A missing settings catalog (including older route descriptions)
+                // does not invalidate an independently authenticated plan for the game.
+                const auto plan = target->request(game, pyrowave ? "pyrowaveProfilePlan" : "plan", job->values, cancelled);
                 if (cancelled()) return;
                 if (plan.ok()) job->result = *plan.value;
                 job->ok = true;

@@ -208,6 +208,8 @@ internal fun NovaGameDetailOverview(
     chromeClipEnd: Dp = 0.dp,
     modifier: Modifier = Modifier,
     launchBlockedReason: String? = null,
+    pyrowavePlan: String? = null,
+    pyrowaveCaptureReason: String? = null,
     /** How this device reaches the host, when the host has confirmed it; null shows no chip. */
     hostConnectionChip: String? = null,
     /** Told what artwork the page shows and the tint read from it, for Play to carry into the stream. */
@@ -434,7 +436,16 @@ internal fun NovaGameDetailOverview(
                 )
             }
 
-            if (game.space != null && !uiState.playEnabled && activeSession == null) {
+            if (pyrowavePlan != null && activeSession == null) {
+                if (optimizationState.profileSummary?.showsPyroWavePlan != true ||
+                    optimizationState.showsLastPlan || optimizationState.preflightFailed) {
+                    Text(text = pyrowavePlan, color = colors.textPrimary, fontSize = 14.sp,
+                        modifier = Modifier.padding(top = 10.dp))
+                }
+                if (pyrowaveCaptureReason != null) Text(text = pyrowaveCaptureReason,
+                    color = colors.textPrimary, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+            }
+            if ((game.space != null || !launchBlockedReason.isNullOrBlank()) && !uiState.playEnabled && activeSession == null) {
                 Text(
                     text = launchBlockedReason?.takeIf { it.isNotBlank() }
                         ?: stringResource(R.string.nova_space_launch_mode_unavailable),

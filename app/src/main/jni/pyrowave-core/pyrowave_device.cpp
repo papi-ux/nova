@@ -25,11 +25,10 @@
 
 namespace nova_vk {
 
-  namespace {
+  namespace detail {
 
     /** The handful of entry points needed to stand a device up. Resolved, never linked. */
     struct loader_t {
-      void *library = nullptr;
       PFN_vkGetInstanceProcAddr get_instance_proc_addr = nullptr;
 
       PFN_vkCreateInstance create_instance = nullptr;
@@ -49,7 +48,7 @@ namespace nova_vk {
         if (get_instance_proc_addr) {
           return true;
         }
-        library = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
+        static void *const library = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
         if (!library) {
           LOGW("no libvulkan.so on this device");
           return false;
@@ -109,15 +108,20 @@ namespace nova_vk {
       }
     };
 
-    loader_t loader;
+  }  // namespace detail
 
-  }  // namespace
+  device_t::device_t() : functions(new detail::loader_t()) {}
+
+  device_t::~device_t() {
+    destroy();
+  }
 
   PFN_vkGetInstanceProcAddr device_t::get_instance_proc_addr() const {
-    return loader.get_instance_proc_addr;
+    return functions->get_instance_proc_addr;
   }
 
   void device_t::destroy() {
+    auto &loader = *functions;
     if (codec) {
       pyrowave_device_destroy(codec);
       codec = nullptr;
@@ -135,12 +139,9 @@ namespace nova_vk {
     graphics_family = VK_QUEUE_FAMILY_IGNORED;
   }
 
-  bool device_t::create(bool want_presentation, uint32_t *missing_features) {
+  bool device_t::select_physical_device(bool want_presentation) {
     destroy();
-    if (missing_features) {
-      *missing_features = 0;
-    }
-
+    auto &loader = *functions;
     if (!loader.open()) {
       return false;
     }
@@ -154,7 +155,7 @@ namespace nova_vk {
     // The codec asks for 1.3: it needs subgroup size control, which is core there.
     application_info.apiVersion = VK_API_VERSION_1_3;
 
-    std::vector<const char *> instance_extensions;
+    instance_extensions.clear();
     if (want_presentation) {
       instance_extensions.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
       instance_extensions.push_back(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME);
@@ -181,14 +182,15 @@ namespace nova_vk {
     loader.resolve_instance(instance);
 
     uint32_t count = 0;
-    loader.enumerate_physical_devices(instance, &count, nullptr);
-    if (count == 0) {
+    if (loader.enumerate_physical_devices(instance, &count, nullptr) != VK_SUCCESS || count == 0) {
       LOGW("no Vulkan physical devices");
       destroy();
       return false;
     }
     std::vector<VkPhysicalDevice> devices(count);
-    loader.enumerate_physical_devices(instance, &count, devices.data());
+    if (loader.enumerate_physical_devices(instance, &count, devices.data()) != VK_SUCCESS || count == 0) {
+      return false;
+    }
     physical_device = devices.front();
 
     loader.get_queue_family_properties(physical_device, &count, nullptr);
@@ -212,6 +214,17 @@ namespace nova_vk {
       return false;
     }
 
+    return true;
+  }
+
+  bool device_t::create(bool want_presentation, uint32_t *missing_features) {
+    if (missing_features) {
+      *missing_features = 0;
+    }
+    if (!select_physical_device(want_presentation)) {
+      return false;
+    }
+    auto &loader = *functions;
     static const float priority = 1.0f;
     queue_info = {};
     queue_info.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;

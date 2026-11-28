@@ -277,7 +277,8 @@ data class NovaLibraryActiveSessionUiState(
     val streamFps: Float,
     val streamMode: String = "",
     val mirrorDesktop: Boolean = false,
-    val forcePrivateAfterSteamClose: Boolean = false
+    val forcePrivateAfterSteamClose: Boolean = false,
+    val sessionToken: String = ""
 ) {
     val watchOnly: Boolean
         get() = !ownedByClient
@@ -316,6 +317,7 @@ data class NovaLibraryActiveSessionUiState(
                 gameName = status.game,
                 ownerDeviceName = status.ownerDeviceName,
                 ownedByClient = status.ownedByClient,
+                sessionToken = status.sessionToken,
                 viewerCount = status.viewerCount.coerceAtLeast(0),
                 virtualDisplay = status.displayMode.virtualDisplay ||
                     status.syncStatus.applied.streamDisplayMode.equals("host_virtual_display", ignoreCase = true) ||

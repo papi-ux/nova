@@ -79,6 +79,44 @@ int main(int argc, char** argv) {
         auto hdr = plan; auto profile = hdr["resolved_profile"].toObject(); auto fields = profile["fields"].toObject();
         auto value = fields["hdr"].toObject(); value["value"] = true; fields["hdr"] = value; profile["fields"] = fields; hdr["resolved_profile"] = profile;
         check(!authorizes(hdr, values), "HDR plan authorized an SDR launch");
+        values["videoCodec"] = "pyrowave";
+        const auto preview = gameToolRequest("game", "pyrowaveProfilePlan", values);
+        const auto launch = gameToolRequest("game", "plan", values);
+        check(preview && preview->path.find("codec=pyrowave") != std::string::npos && preview->path.find("hdr=") == std::string::npos
+            && launch && launch->path.find("&hdr=0") != std::string::npos, "SDR launch lock masked the paired HDR profile during review");
+        const auto profilePlan = game_tools_fixture::pyrowaveProfilePlan();
+        const auto conflict = [&](const QJsonObject& response) {
+            const auto review = gameToolReply("game", "pyrowaveProfilePlan", values, host_settings_fixture::json(response));
+            check(review && !review->contains("launchTopology"), "profile preview authorized a launch");
+            return !review->value("pyrowaveSdrReason").toString().isEmpty();
+        };
+        check(conflict(profilePlan), "matched profile and SDR capture did not offer confirmation");
+        // Genuine paired software-host reply: its saved HDR preference was On,
+        // but the effective field was normalized to SDR by the encoder check.
+        auto normalized = profilePlan;
+        auto normalizedProfile = normalized["resolved_profile"].toObject();
+        auto normalizedFields = normalizedProfile["fields"].toObject();
+        normalizedFields["hdr"] = QJsonObject{{"value",false}, {"source","capability_validation"},
+            {"reason_code","host_encoder_hdr_unsupported"}, {"normalized",true}, {"locked",true}};
+        normalizedProfile["fields"] = normalizedFields;
+        normalized["resolved_profile"] = normalizedProfile;
+        check(!conflict(normalized), "encoder-normalized SDR appeared as a confirmed HDR conflict");
+        for (const auto* code : {"gamescope_build_not_hdr", "display_not_hdr", "paired_device_hdr_unsupported", "future_reason"}) {
+            auto response = profilePlan;
+            response["hdr_expectation"] = QJsonObject{{"state","unavailable"}, {"reason_code",code}};
+            check(conflict(response) == (QString(code) == "gamescope_build_not_hdr" || QString(code) == "display_not_hdr"),
+                "incorrect classification of capture readiness");
+        }
+        for (const auto* state : {"expected", "checked_at_launch", "future"}) {
+            auto response = profilePlan;
+            response["hdr_expectation"] = QJsonObject{{"state",state}, {"reason_code","headless_hdr_unavailable"}};
+            check(!conflict(response), "unknown or provisional route was treated as SDR-only");
+        }
+        auto older = profilePlan;
+        older.remove("hdr_expectation");
+        older["hdr_route"] = profilePlan; // The alternative route predicts only itself.
+        check(!conflict(older) && !conflict(game_tools_fixture::pyrowaveProfilePlan("other"))
+            && !conflict(hdr), "old, unrelated or unconfirmed profile produced an SDR prompt");
         check(!gameToolReply("game", "plan", values, game_tools_fixture::plan())->contains("launchTopology"), "legacy preview authorized exact launch");
         values["launchMode"] = "default"; values["encoderBackend"] = "";
         check(authorizes(plan, values), "host default could not use a verified topology");
