@@ -111,26 +111,14 @@ class NovaReleaseMetadataTest {
         val changelog = File(root, "CHANGELOG.md").readText()
         val releaseScript = File(root, "bin/release.sh").readText()
         val releaseWorkflow = File(root, ".github/workflows/build.yml").readText()
-        val storeNotes = File(
-            root,
-            "fastlane/metadata/android/en-US/changelogs/54.txt"
-        )
-        val storeNotesBody = if (storeNotes.isFile) storeNotes.readText().trimEnd() else ""
+        val appStream = File(root, "clients/deck/packaging/flatpak/com.papi_ux.Nova.metainfo.xml").readText()
 
-        assertTrue(build.contains("versionName \"1.5.0\""))
-        // The Deck bundle reports the same version in its support report and its AppStream data.
-        assertTrue(File(root, "clients/deck/CMakeLists.txt").readText().contains("project(NovaDeck VERSION 1.5.0 "))
-        assertTrue(
-            File(root, "clients/deck/packaging/flatpak/com.papi_ux.Nova.metainfo.xml").readText()
-                .contains("<release version=\"1.4.13\" date=\"2026-09-24\"/>")
-        )
-        assertTrue(
-            File(root, "clients/deck/packaging/flatpak/com.papi_ux.Nova.metainfo.xml").readText()
-                .contains("<release version=\"1.5.0\" date=\"2026-11-19\"/>"),
-        )
-        // Development builds advance to code 55. Keep 1.4.13's store notes under 54
-        // until the next release's notes are prepared.
-        assertTrue(build.contains("def novaVersionCode = 55"))
+        assertTrue(build.contains("versionName \"1.5.1\""))
+        assertTrue(build.contains("def novaVersionCode = 56"))
+        assertTrue(File(root, "clients/deck/CMakeLists.txt").readText().contains("project(NovaDeck VERSION 1.5.1 "))
+        assertTrue(appStream.contains("<release version=\"1.5.1\" type=\"development\" date=\"2026-11-28\"/>"))
+        assertTrue(appStream.contains("<release version=\"1.5.0\" date=\"2026-11-19\"/>"))
+        assertTrue(appStream.contains("<release version=\"1.4.13\" date=\"2026-09-24\"/>"))
         assertTrue(build.contains("versionCode = novaVersionCode"))
 
         // A beta's code is derived from that pin, because beta.2 and beta.3 both shipped 54 when it
@@ -146,6 +134,7 @@ class NovaReleaseMetadataTest {
         // for preRelease: stable, dirty and benchmark keep the pin.
         assertTrue(build.contains("onVariants(selector().withBuildType(\"preRelease\"))"))
         assertTrue(build.contains("output.versionCode.set(novaPreReleaseVersionCode)"))
+        assertTrue(changelog.contains("## 1.5.1 - 2026-11-28"))
         assertTrue(changelog.contains("## 1.4.13 - 2026-09-24"))
         assertTrue(changelog.contains("Steam Input remains manual and read-only."))
         assertTrue(changelog.contains("Polaris owns encoder probing, fallback, and launch policy"))
@@ -173,12 +162,14 @@ class NovaReleaseMetadataTest {
                 releaseScript.contains("\${asset_prefix}-$abi.apk"),
             )
         }
-        assertTrue(storeNotes.isFile)
-        assertTrue(
-            "Google Play release notes must be at most 500 Unicode characters",
-            storeNotesBody.codePointCount(0, storeNotesBody.length) <= 500,
-        )
-        assertTrue(storeNotesBody.startsWith("Nova 1.4.13"))
+        for ((code, version) in listOf(54 to "1.4.13", 55 to "1.5.0", 56 to "1.5.1")) {
+            val notes = File(root, "fastlane/metadata/android/en-US/changelogs/$code.txt").readText().trimEnd()
+            assertTrue(notes.startsWith("Nova $version\n"))
+            assertTrue(
+                "Google Play release notes for $version must be at most 500 Unicode characters",
+                notes.codePointCount(0, notes.length) <= 500,
+            )
+        }
     }
 
     @Test

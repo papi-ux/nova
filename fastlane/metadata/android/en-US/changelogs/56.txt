@@ -1,0 +1,5 @@
+Nova 1.5.1
+
+Command Center names the active stream reported by Polaris. A Gamescope session now shows “Session controls for Gamescope Stream”.
+
+Games without posters show their names in the Library before you focus them.

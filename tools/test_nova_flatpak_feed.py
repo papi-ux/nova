@@ -46,7 +46,7 @@ class FeedTests(unittest.TestCase):
             root = Path(directory)
             output = root / "com.papi_ux.Nova.metainfo.xml"
             script = root / "metadata.cmake"
-            script.write_text('set(PROJECT_VERSION "1.5.0")\ninclude("' + str(project / "cmake/NovaReleaseVersion.cmake") + '")\n'
+            script.write_text('set(PROJECT_VERSION "1.5.1")\ninclude("' + str(project / "cmake/NovaReleaseVersion.cmake") + '")\n'
                               'include("' + str(project / "cmake/NovaAppStream.cmake") + '")\n'
                               'nova_deck_configure_appstream("' + str(source) + '" "' + str(output) + '")\n')
             for suffix in ["", "-beta.1", "-rc.2"]:
@@ -54,10 +54,11 @@ class FeedTests(unittest.TestCase):
                     subprocess.run(["cmake", "-DNOVA_DECK_VERSION_SUFFIX=" + suffix, "-P", str(script)], check=True, capture_output=True, text=True)
                     metadata = ET.fromstring(output.read_bytes())
                     releases = metadata.findall("./releases/release")
-                    self.assertEqual(releases[0].attrib["version"], "1.5.0" + suffix)
-                    self.assertNotIn("type", releases[0].attrib)
-                    self.assertEqual(releases[1].attrib["version"], "1.4.13")
-                    self.assertEqual(output.read_bytes(), original.replace(b'version="1.5.0"', ('version="1.5.0' + suffix + '"').encode(), 1))
+                    self.assertEqual(releases[0].attrib["version"], "1.5.1" + suffix)
+                    self.assertEqual(releases[0].attrib["type"], "development")
+                    self.assertEqual(releases[1].attrib, {"version": "1.5.0", "date": "2026-11-19"})
+                    self.assertEqual(releases[2].attrib, {"version": "1.4.13", "date": "2026-09-24"})
+                    self.assertEqual(output.read_bytes(), original.replace(b'version="1.5.1"', ('version="1.5.1' + suffix + '"').encode(), 1))
             self.assertEqual(source.read_bytes(), original)
 
     def test_release_manifest_preserves_the_numbered_tag_without_enabling_updates(self):
