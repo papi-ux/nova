@@ -4,6 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.papi.nova.nvstream.http.ComputerDetails
 import com.papi.nova.nvstream.http.LimelightCryptoProvider
 import com.papi.nova.nvstream.http.NvApp
+import com.papi.nova.nvstream.http.NvHTTP
 import com.papi.nova.nvstream.jni.MoonBridge
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.bouncycastle.asn1.x500.X500Name
@@ -31,7 +32,7 @@ import javax.net.ssl.SSLSocket
  * HTTPS with its own certificate, which NvHTTP pins as it pins a paired host's, and answers each request
  * with [answer]. A null answer closes the connection unanswered, as a reply lost on the network is. Every
  * request is kept, in order. Only the native client's own launch parameters are stood in for
- * by the MoonBridge shadow; the request is serialized by the real NvHTTP.
+ * by the test; the request is serialized by the real NvHTTP.
  */
 internal class LoopbackGameStreamHost(private val answer: (Asked) -> String?) : AutoCloseable {
     /** One request: its path and its query, as the host read them. */
@@ -42,6 +43,8 @@ internal class LoopbackGameStreamHost(private val answer: (Asked) -> String?) : 
     private val tls: SSLContext
     val port: Int get() = server.localPort
     val requests = CopyOnWriteArrayList<Asked>()
+
+    private val nativeParameters = NvHTTP.launchUrlQueryParameters
 
     init {
         val keys = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
@@ -57,6 +60,7 @@ internal class LoopbackGameStreamHost(private val answer: (Asked) -> String?) : 
         val keyManagers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(store, CharArray(0)) }.keyManagers
         tls = SSLContext.getInstance("TLS").apply { init(keyManagers, null, null) }
         server = ServerSocket(0, 8, InetAddress.getLoopbackAddress())
+        NvHTTP.launchUrlQueryParameters = { "" }
         Thread({ serve() }, "loopback-gamestream-host").apply { isDaemon = true }.start()
     }
 
@@ -104,6 +108,7 @@ internal class LoopbackGameStreamHost(private val answer: (Asked) -> String?) : 
 
     override fun close() {
         server.close()
+        NvHTTP.launchUrlQueryParameters = nativeParameters
     }
 
     companion object {

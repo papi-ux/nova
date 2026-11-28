@@ -794,7 +794,7 @@ class NvHTTP @Throws(IOException::class) constructor(
                 "&remoteControllersBitmap=" + streamConfig.getAttachedGamepadMask() +
                 "&gcmap=" + streamConfig.getAttachedGamepadMask() +
                 "&gcpersist=" + (if (streamConfig.getPersistGamepadsAfterDisconnect()) 1 else 0) +
-                MoonBridge.getLaunchUrlQueryParameters(),
+                launchUrlQueryParameters(),
             requestBody = null,
             launchAttempt = frameSubmissionLaunchAttempt,
         )
@@ -855,6 +855,9 @@ class NvHTTP @Throws(IOException::class) constructor(
     }
 
     companion object {
+        /** Native extras are independent of the paired request fields serialized below. */
+        internal var launchUrlQueryParameters: () -> String = { MoonBridge.getLaunchUrlQueryParameters() }
+
         /** The media request may name PyroWave only for a fresh owner with an exclusive offer. */
         internal fun videoRangeQuery(config: StreamConfiguration, verb: String, hdr: Boolean, watchOnly: Boolean): String {
             val explicitPyroWave = verb == "launch" && !watchOnly &&
