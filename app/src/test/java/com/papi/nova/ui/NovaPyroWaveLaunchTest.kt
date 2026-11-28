@@ -60,8 +60,13 @@ class NovaPyroWaveLaunchTest {
         assertNull(NovaPyroWaveLaunch.sdrCapture(opt, "game", "headless_stream"))
     }
 
+    class LaunchScreen : android.app.Activity() {
+        @Suppress("DEPRECATION")
+        override fun getDisplay(): android.view.Display = windowManager.defaultDisplay
+    }
+
     @Test fun sdrConsentTravelsInAFreshPlayIntentOnly() {
-        val activity = org.robolectric.Robolectric.buildActivity(com.papi.nova.utils.ResumeTestSupport.Screen::class.java).setup().get()
+        val activity = org.robolectric.Robolectric.buildActivity(LaunchScreen::class.java).setup().get()
         val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(activity)
         prefs.edit().putBoolean("checkbox_enable_hdr", true).commit()
         NovaVideoCodecOverrides.save(activity, "pc", "game", 12, "forcepyrowave")
