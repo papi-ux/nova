@@ -160,6 +160,28 @@ class NovaLauncherExporterTest {
     }
 
     @Test
+    fun duplicateEntriesPreferTheFirstFileByNameAndUuidBeforeLegacyId() {
+        val store = FakeLauncherStore()
+        val portalUuid = "[host_uuid] $host\n[app_uuid] ${portal.appUuid}\n"
+        val portalId = "[host_uuid] $host\n[app_id] ${portal.appId}\n"
+        val celesteId = "[host_uuid] $host\n[app_id] ${celeste.appId}\n"
+        store.put("nova/Z Portal.art", portalUuid)
+        val firstPortal = store.put("nova/B Portal.art", portalUuid)
+        store.put("nova/A Portal.art", portalId)
+        store.put("nova/Z Celeste.art", celesteId)
+        val firstCeleste = store.put("nova/B Celeste.art", celesteId)
+
+        val report = export(exporter(store), portal, celeste)
+
+        assertEquals(2, report.updated)
+        assertEquals(firstPortal.id, store.find("nova/Portal.art")?.id)
+        assertEquals(firstCeleste.id, store.find("nova/Celeste.art")?.id)
+        assertEquals(portalUuid, store.text("nova/Z Portal.art"))
+        assertEquals(portalId, store.text("nova/A Portal.art"))
+        assertEquals(celesteId, store.text("nova/Z Celeste.art"))
+    }
+
+    @Test
     fun hostileGameNamesStayInsideTheFolder() {
         val store = FakeLauncherStore()
         val games = listOf("../../../sdcard/evil", "a/b\\c", "..", ".", "CON", "\n").mapIndexed { i, name ->

@@ -3,6 +3,7 @@ package com.papi.nova.ui
 import android.graphics.Color
 import android.view.View
 import android.widget.ImageView
+import androidx.appcompat.widget.AppCompatImageView
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -345,7 +346,7 @@ private fun novaLibraryPosterMetadata(game: PolarisGame): String =
         .joinToString(" · ")
 
 
-private class LibraryPosterImageView(context: android.content.Context) : ImageView(context) {
+private class LibraryPosterImageView(context: android.content.Context) : AppCompatImageView(context) {
     var onArtworkChanged: ((android.graphics.drawable.Drawable?) -> Unit)? = null
 
     override fun setImageDrawable(drawable: android.graphics.drawable.Drawable?) {

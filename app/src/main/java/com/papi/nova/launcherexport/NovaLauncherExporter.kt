@@ -196,7 +196,11 @@ class NovaLauncherExporter(
             val identity = (NovaLauncherEntry.parse(content) as? NovaLauncherEntry.Parsed.Entry)?.identity ?: continue
             if (identity.hostUuid != hostUuid) continue
             text[doc.id] = content
-            if (identity.appUuid != null) byApp.putIfAbsent(identity.appUuid, doc) else byAppId.putIfAbsent(identity.appId, doc)
+            if (identity.appUuid != null) {
+                byApp.getOrPut(identity.appUuid) { doc }
+            } else {
+                byAppId.getOrPut(identity.appId) { doc }
+            }
         }
         return Existing(byApp, byAppId, text)
     }

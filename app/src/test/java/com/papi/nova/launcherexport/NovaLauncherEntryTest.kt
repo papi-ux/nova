@@ -45,6 +45,7 @@ class NovaLauncherEntryTest {
         assertEquals(app, parsed.values["app_uuid"])
         assertNull("app_id 0 is not written", parsed.values["app_id"])
         assertEquals("Evil [host_uuid] $other [app_uuid] $other [app_id] 1 gnp.exe", parsed.values["app_name"])
+        assertEquals("Portal 2", NovaLauncherEntry.singleLine("Portal\uFEFF2"))
     }
 
     @Test

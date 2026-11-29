@@ -89,7 +89,7 @@ object NovaLauncherEsDe {
         if ("<!DOCTYPE" in upper || "<!ENTITY" in upper) return Merge.Refused("has a DTD")
         return try {
             val builder = safeBuilder()
-            val document = builder.parse(InputSource(StringReader(source.removePrefix("﻿"))))
+            val document = builder.parse(InputSource(StringReader(source.removePrefix("\uFEFF"))))
             val parent = document.documentElement
             if (parent.tagName != root) return Merge.Refused("is not a $root")
             val replacement = document.importNode(

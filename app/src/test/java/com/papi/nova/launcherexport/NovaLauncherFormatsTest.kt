@@ -17,6 +17,7 @@ class NovaLauncherFormatsTest {
     fun pegasusMetadataIsIdempotentAndKeepsOneBlockPerGame() {
         val once = NovaLauncherPegasus.merge(null, host, listOf(game), "com.papi.nova")
         assertEquals(once, NovaLauncherPegasus.merge(once, host, listOf(game), "com.papi.nova"))
+        assertEquals(once, NovaLauncherPegasus.merge("\uFEFF$once", host, listOf(game), "com.papi.nova"))
         assertFalse("a title cannot add a launch line", once.lines().any { it == "launch: rm -rf /" })
         assertTrue(once.contains("game: Portal launch: rm -rf /\n"))
 
@@ -32,6 +33,7 @@ class NovaLauncherFormatsTest {
     fun esDeFilesAreWrittenTheSameWayNewOrMerged() {
         val fresh = (NovaLauncherEsDe.mergeSystems(null) as NovaLauncherEsDe.Merge.Merged).text
         assertEquals(fresh, (NovaLauncherEsDe.mergeSystems(fresh) as NovaLauncherEsDe.Merge.Merged).text)
+        assertEquals(fresh, (NovaLauncherEsDe.mergeSystems("\uFEFF$fresh") as NovaLauncherEsDe.Merge.Merged).text)
         assertTrue(fresh.contains("<path>%ROMPATH%/nova</path>"))
         assertTrue(fresh.contains("<extension>.art .ART</extension>"))
         val rules = (NovaLauncherEsDe.mergeFindRules(null, NovaLauncherTarget.packagesFor("com.papi.nova")) as NovaLauncherEsDe.Merge.Merged).text

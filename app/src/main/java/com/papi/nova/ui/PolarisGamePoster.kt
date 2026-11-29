@@ -6,6 +6,7 @@ import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.text.LineBreaker
 import android.os.Build
 import android.text.Layout
 import android.text.StaticLayout
@@ -50,7 +51,7 @@ internal class PolarisGamePoster(context: Context, title: String) : NovaTitleCar
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             return StaticLayout.Builder.obtain(title, 0, title.length, ink, width)
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false)
-                .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY).build()
+                .setBreakStrategy(LineBreaker.BREAK_STRATEGY_HIGH_QUALITY).build()
         }
         @Suppress("DEPRECATION")
         return StaticLayout(title, ink, width, Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false)

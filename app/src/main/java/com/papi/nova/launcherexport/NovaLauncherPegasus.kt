@@ -93,7 +93,7 @@ object NovaLauncherPegasus {
         val fresh = LinkedHashMap<String, List<String>>()
         for (game in games) fresh[requireNotNull(NovaLauncherEntry.normalizeUuid(game.appUuid))] = gameBlock(game, packageName)
 
-        val lines = existing?.removePrefix("﻿")?.split('\n')?.map { it.removeSuffix("\r") }.orEmpty()
+        val lines = existing?.removePrefix("\uFEFF")?.split('\n')?.map { it.removeSuffix("\r") }.orEmpty()
         val preamble = ArrayList<String>()
         val entries = ArrayList<Entry>()
         var current: ArrayList<String>? = null

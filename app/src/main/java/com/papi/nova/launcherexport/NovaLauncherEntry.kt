@@ -77,7 +77,7 @@ object NovaLauncherEntry {
      */
     fun parse(text: String): Parsed {
         if (text.length > MAX_BYTES) return Parsed.Invalid("too large")
-        val body = text.removePrefix("﻿")
+        val body = text.removePrefix("\uFEFF")
         val lines = body.split('\n')
         if (lines.size > MAX_LINES) return Parsed.Invalid("too many lines")
         val values = LinkedHashMap<String, String>()
@@ -139,7 +139,7 @@ object NovaLauncherEntry {
     }
 
     private fun Char.isFormatControl(): Boolean =
-        this == ' ' || this == ' ' || this == '﻿' || this == '‎' || this == '‏' ||
+        this == ' ' || this == ' ' || this == '\uFEFF' || this == '‎' || this == '‏' ||
             this in '‪'..'‮' || this in '⁦'..'⁩'
 
     /**
