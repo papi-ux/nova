@@ -7,6 +7,9 @@
 - On Android, Command Center names the active stream reported by Polaris. A Gamescope session now shows “Session controls for Gamescope Stream”.
 - On Linux and Steam Deck, Play Setup shows the launch mode Polaris reports for the game, such as Private Stream, before you press Play.
 - On Android, Linux and Steam Deck, a Library tile with no poster shows the game’s name before you focus it.
+- On Android, Linux and Steam Deck, Artwork Studio keeps your saved artwork in view and shows your draft with it once you change something, so you can compare the two before you apply.
+- On Android, **Add games to a launcher** in Library Options puts a PC's games in another launcher app's folder and shows that launcher's setup steps, so picking a game there opens it in Nova. **Update games** adds new ones later.
+- On Android, a **Settings Profile** chosen in Play Setup, or picked by a network rule, now sets that launch's resolution and frame rate instead of losing to the mode saved for your device, and your saved settings stay as they were. With the Stability launch preset, Polaris can still choose a steadier mode. Thanks to seph77 for the report and recording in [#378](https://github.com/papi-ux/nova/issues/378).
 
 ## 1.5.0 - 2026-11-19
 
