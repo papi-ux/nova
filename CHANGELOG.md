@@ -14,6 +14,7 @@
 **Known limits**
 
 - On Nova Beta for Android, with PyroWave and **Request HDR when host supports it** on, a screen that can't show HDR10 through Vulkan can stop at **Launch needs attention** before the game starts, without offering to play that launch in SDR, and **Try Again** stops the same way. Turn off **Request HDR when host supports it**, or pick another **Video Codec** in Play Setup, then press Play again.
+- On Nova Beta for Android, if desktop Steam is running on the host, choosing **Use PyroWave in SDR for this launch** and then **Close desktop Steam and start private stream** comes back to **Desktop Steam is active** instead of starting the game. Close desktop Steam on the host first, or turn off **Request HDR when host supports it**, then press Play again.
 
 ## 1.5.0 - 2026-11-19
 
