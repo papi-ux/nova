@@ -11,6 +11,10 @@
 - On Android, **Add games to a launcher** in Library Options puts a PC's games in another launcher app's folder and shows that launcher's setup steps, so picking a game there opens it in Nova. **Update games** adds new ones later.
 - On Android, a **Settings Profile** chosen in Play Setup, or picked by a network rule, now sets that launch's resolution and frame rate instead of losing to the mode saved for your device, and your saved settings stay as they were. With the Stability launch preset, Polaris can still choose a steadier mode. Thanks to seph77 for the report and recording in [#378](https://github.com/papi-ux/nova/issues/378).
 
+**Known limits**
+
+- On Nova Beta for Android, with PyroWave and **Request HDR when host supports it** on, a screen that can't show HDR10 through Vulkan can stop at **Launch needs attention** before the game starts, without offering to play that launch in SDR, and **Try Again** stops the same way. Turn off **Request HDR when host supports it**, or pick another **Video Codec** in Play Setup, then press Play again.
+
 ## 1.5.0 - 2026-11-19
 
 There's a lot in this one, which is why it's 1.5.0 and not 1.4.14. The Library is built around the game you're about to play, Play Setup offers stream choices that fit your device, Command Center explains what Live Tuning and your bitrate are doing, and Nova Linux, Steam Deck and Steam Frame get the same care as Android, now with signed updates. On Android you can launch from the host's console, use a Steam Controller (2026) natively and drive Steam from the couch. When something looks off, you can keep a record of the stream on your device without sending anything anywhere. Your pairings, saved setups and artwork stay yours.
