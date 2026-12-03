@@ -16,6 +16,10 @@ if [[ -n "$channel_suffix" && ! "$channel_suffix" =~ ^-(beta|rc)\.[0-9]+$ ]]; th
   echo "Release channel suffix must be -beta.N or -rc.N; got '${channel_suffix}'." >&2
   exit 1
 fi
+if [[ -n "$channel_suffix" && "$version" == *.*.*.* ]]; then
+  echo "Four-part versions are Stable releases." >&2
+  exit 1
+fi
 
 # A beta is built as preRelease, which installs beside a stable Nova rather than over it. The
 # validation build below is the same variant CI will build from the tag.

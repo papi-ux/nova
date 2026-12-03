@@ -113,24 +113,22 @@ class NovaReleaseMetadataTest {
         val releaseWorkflow = File(root, ".github/workflows/build.yml").readText()
         val storeNotes = File(
             root,
-            "fastlane/metadata/android/en-US/changelogs/54.txt"
+            "fastlane/metadata/android/en-US/changelogs/56.txt"
         )
         val storeNotesBody = if (storeNotes.isFile) storeNotes.readText().trimEnd() else ""
 
-        assertTrue(build.contains("versionName \"1.5.0\""))
+        assertTrue(build.contains("versionName \"1.5.0.1\""))
         // The Deck bundle reports the same version in its support report and its AppStream data.
-        assertTrue(File(root, "clients/deck/CMakeLists.txt").readText().contains("project(NovaDeck VERSION 1.5.0 "))
+        assertTrue(File(root, "clients/deck/CMakeLists.txt").readText().contains("project(NovaDeck VERSION 1.5.0.1 "))
         assertTrue(
             File(root, "clients/deck/packaging/flatpak/com.papi_ux.Nova.metainfo.xml").readText()
                 .contains("<release version=\"1.4.13\" date=\"2026-09-24\"/>")
         )
         assertTrue(
             File(root, "clients/deck/packaging/flatpak/com.papi_ux.Nova.metainfo.xml").readText()
-                .contains("<release version=\"1.5.0\" date=\"2026-11-19\"/>"),
+                .contains("<release version=\"1.5.0.1\" date=\"2026-12-03\"/>"),
         )
-        // Development builds advance to code 55. Keep 1.4.13's store notes under 54
-        // until the next release's notes are prepared.
-        assertTrue(build.contains("def novaVersionCode = 55"))
+        assertTrue(build.contains("def novaVersionCode = 56"))
         assertTrue(build.contains("versionCode = novaVersionCode"))
 
         // A beta's code is derived from that pin, because beta.2 and beta.3 both shipped 54 when it
@@ -146,7 +144,7 @@ class NovaReleaseMetadataTest {
         // for preRelease: stable, dirty and benchmark keep the pin.
         assertTrue(build.contains("onVariants(selector().withBuildType(\"preRelease\"))"))
         assertTrue(build.contains("output.versionCode.set(novaPreReleaseVersionCode)"))
-        assertTrue(changelog.contains("## 1.4.13 - 2026-09-24"))
+        assertTrue(changelog.contains("## 1.5.0.1 - 2026-12-03"))
         assertTrue(changelog.contains("Steam Input remains manual and read-only."))
         assertTrue(changelog.contains("Polaris owns encoder probing, fallback, and launch policy"))
         assertTrue(releaseWorkflow.contains("python3 scripts/extract_release_notes.py"))
@@ -178,7 +176,7 @@ class NovaReleaseMetadataTest {
             "Google Play release notes must be at most 500 Unicode characters",
             storeNotesBody.codePointCount(0, storeNotesBody.length) <= 500,
         )
-        assertTrue(storeNotesBody.startsWith("Nova 1.4.13"))
+        assertTrue(storeNotesBody.startsWith("Nova 1.5.0.1"))
     }
 
     @Test
@@ -256,7 +254,7 @@ class NovaReleaseMetadataTest {
             "build_type=Release",
             "variant=release",
             "if [[ \"\${GITHUB_REF}\" == refs/tags/* ]]; then",
-            "if [[ ! \"\${GITHUB_REF_NAME}\" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+(-(beta|rc)\\.[0-9]+)?\$ ]]; then",
+            "if [[ ! \"\${GITHUB_REF_NAME}\" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+(\\.[1-9][0-9]*|-(beta|rc)\\.[0-9]+)?\$ ]]; then",
             "if [[ \"\${GITHUB_REF_NAME}\" == *-* ]]; then",
             "channel=prerelease",
             "build_type=PreRelease",
@@ -357,15 +355,15 @@ class NovaReleaseMetadataTest {
             it == "          EXPECTED_SOURCE_COMMIT: \${{ needs.verify.outputs.source_commit }}"
         })
         assertOrdered(tagGuardLines, listOf(
-            "if [[ ! \"\${GITHUB_REF_NAME}\" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+(-(beta|rc)\\.[0-9]+)?\$ ]]; then",
+            "if [[ ! \"\${GITHUB_REF_NAME}\" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+(\\.[1-9][0-9]*|-(beta|rc)\\.[0-9]+)?\$ ]]; then",
             "checked_out_commit=\"\$(git rev-parse HEAD)\"",
             "git fetch --no-tags --force origin \\",
             "tag_commit=\"\$(git rev-parse \"refs/tags/\${GITHUB_REF_NAME}^{commit}\")\"",
             "if [ \"\$tag_commit\" != \"\$EXPECTED_SOURCE_COMMIT\" ]; then",
         ))
         assertConsecutive(tagGuardLines, listOf(
-            "if [[ ! \"\${GITHUB_REF_NAME}\" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+(-(beta|rc)\\.[0-9]+)?\$ ]]; then",
-            "echo \"Release tag must match vMAJOR.MINOR.PATCH with an optional -beta.N or -rc.N: " +
+            "if [[ ! \"\${GITHUB_REF_NAME}\" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+(\\.[1-9][0-9]*|-(beta|rc)\\.[0-9]+)?\$ ]]; then",
+            "echo \"Release tag must match vMAJOR.MINOR.PATCH with an optional .REVISION, -beta.N or -rc.N: " +
                 "\${GITHUB_REF_NAME}\" >&2",
             "exit 1",
             "fi",

@@ -17,8 +17,8 @@ APP = "com.papi_ux.Nova"
 CHANNELS = ("stable", "beta")
 ARCHITECTURES = ("x86_64", "aarch64")
 COMMIT = re.compile(r"[0-9a-f]{64}\Z")
-TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?\Z")
-BUILD_TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+(?P<suffix>-(?:beta|rc)\.[1-9][0-9]*)?\Z")
+TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+(?:\.[1-9][0-9]*|-[A-Za-z0-9.-]+)?\Z")
+BUILD_TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+(?:\.[1-9][0-9]*|(?P<suffix>-(?:beta|rc)\.[1-9][0-9]*))?\Z")
 
 
 def feed_url(value):
@@ -52,7 +52,7 @@ def validate_build_target(architecture, channel):
 def version_suffix(tag):
     match = BUILD_TAG.fullmatch(tag)
     if not match:
-        raise ValueError("Use vMAJOR.MINOR.PATCH with an optional numbered -beta.N or -rc.N suffix")
+        raise ValueError("Use vMAJOR.MINOR.PATCH with an optional .REVISION, -beta.N or -rc.N")
     return match.group("suffix") or ""
 
 
@@ -63,6 +63,8 @@ def version_key(tag):
     numbers = tag[1:].split("-", 1)[0].split(".")
     if any(str(int(number)) != number for number in numbers):
         raise ValueError("Feed versions must use canonical numeric components")
+    if len(numbers) == 3:
+        numbers.append("0")
     stage, number = suffix[1:].split(".") if suffix else ("stable", "0")
     return (*map(int, numbers), {"beta": 0, "rc": 1, "stable": 2}[stage], int(number))
 

@@ -33,6 +33,8 @@ class FeedTests(unittest.TestCase):
     def test_release_flag_must_match_the_numbered_tag_on_either_channel(self):
         release = dict(tag_name="v1.5.0", published_at="2026-01-01", draft=False, prerelease=False)
         for tag, marked in [("v1.5.0", True), ("v1.5.0-beta.1", False), ("v1.5.0-rc.2", False),
+                            ("v1.5.0.1", True), ("v1.5.0.1-beta.1", True), ("v1.5.0.1-rc.1", True),
+                            ("v1.5.0.1.2", False), ("v1.5.0.0", False), ("v1.5.0.01", False),
                             ("v1.5.0-beta", True), ("v1.5.0-beta.0", True), ("v1.5.0", None)]:
             for channel in feed.CHANNELS:
                 with self.subTest(tag=tag, marked=marked, channel=channel), self.assertRaises(ValueError):
@@ -46,7 +48,7 @@ class FeedTests(unittest.TestCase):
             root = Path(directory)
             output = root / "com.papi_ux.Nova.metainfo.xml"
             script = root / "metadata.cmake"
-            script.write_text('set(PROJECT_VERSION "1.5.0")\ninclude("' + str(project / "cmake/NovaReleaseVersion.cmake") + '")\n'
+            script.write_text('set(PROJECT_VERSION "1.5.0.1")\ninclude("' + str(project / "cmake/NovaReleaseVersion.cmake") + '")\n'
                               'include("' + str(project / "cmake/NovaAppStream.cmake") + '")\n'
                               'nova_deck_configure_appstream("' + str(source) + '" "' + str(output) + '")\n')
             for suffix in ["", "-beta.1", "-rc.2"]:
@@ -54,17 +56,18 @@ class FeedTests(unittest.TestCase):
                     subprocess.run(["cmake", "-DNOVA_DECK_VERSION_SUFFIX=" + suffix, "-P", str(script)], check=True, capture_output=True, text=True)
                     metadata = ET.fromstring(output.read_bytes())
                     releases = metadata.findall("./releases/release")
-                    self.assertEqual(releases[0].attrib["version"], "1.5.0" + suffix)
+                    self.assertEqual(releases[0].attrib["version"], "1.5.0.1" + suffix)
                     self.assertNotIn("type", releases[0].attrib)
-                    self.assertEqual(releases[1].attrib["version"], "1.4.13")
-                    self.assertEqual(output.read_bytes(), original.replace(b'version="1.5.0"', ('version="1.5.0' + suffix + '"').encode(), 1))
+                    self.assertEqual(releases[1].attrib["version"], "1.5.0")
+                    self.assertEqual(output.read_bytes(), original.replace(b'version="1.5.0.1"', ('version="1.5.0.1' + suffix + '"').encode(), 1))
             self.assertEqual(source.read_bytes(), original)
 
     def test_release_manifest_preserves_the_numbered_tag_without_enabling_updates(self):
         root = Path(__file__).resolve().parents[1]
         source = json.loads((root / "clients/deck/packaging/flatpak/com.papi_ux.Nova.json").read_text())
         source["modules"][-1]["config-opts"].append("-DNOVA_DECK_VERSION_SUFFIX=-beta.99")
-        for tag, suffix in [(None, ""), ("v1.5.0", ""), ("v1.5.0-beta.1", "-beta.1"), ("v1.5.0-rc.2", "-rc.2")]:
+        for tag, suffix in [(None, ""), ("v1.5.0", ""), ("v1.5.0.1", ""),
+                            ("v1.5.0-beta.1", "-beta.1"), ("v1.5.0-rc.2", "-rc.2")]:
             with self.subTest(tag=tag):
                 result = feed.prepare_release(source, tag)
                 opts = result["modules"][-1]["config-opts"]
@@ -282,6 +285,9 @@ class CatalogPreservationTests(unittest.TestCase):
 
     def test_selected_floor_orders_numeric_beta_rc_and_stable_versions(self):
         cases = [("v1.5.0-beta.2", "v1.5.0-beta.10", True), ("v1.5.0-beta.10", "v1.5.0-rc.1", True),
+                 ("v1.5.0", "v1.5.0.1", True), ("v1.5.0.1", "v1.5.1-beta.1", True),
+                 ("v1.5.0.1", "v1.5.0", False), ("v1.5.0.1", "v1.5.0.1", False),
+                 ("v1.5.1-beta.1", "v1.5.0.1", False),
                  ("v1.5.0-rc.10", "v1.5.0", True), ("v1.5.0", "v1.5.1-beta.1", True),
                  ("v1.9.9", "v1.10.0-beta.1", True), ("v1.5.9", "v1.6.0-rc.1", True),
                  ("v1.9.9", "v2.0.0-beta.1", True), ("v1.5.0-beta.10", "v1.5.0-beta.2", False),

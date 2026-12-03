@@ -307,8 +307,8 @@ jobs:
           variant=release
 
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            if [[ ! "${GITHUB_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?$ ]]; then
-              echo "Release tag must match vMAJOR.MINOR.PATCH with an optional -beta.N or -rc.N: ${GITHUB_REF_NAME}" >&2
+            if [[ ! "${GITHUB_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(\.[1-9][0-9]*|-(beta|rc)\.[0-9]+)?$ ]]; then
+              echo "Release tag must match vMAJOR.MINOR.PATCH with an optional .REVISION, -beta.N or -rc.N: ${GITHUB_REF_NAME}" >&2
               exit 1
             fi
             if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
@@ -504,8 +504,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [[ ! "${GITHUB_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?$ ]]; then
-            echo "Release tag must match vMAJOR.MINOR.PATCH with an optional -beta.N or -rc.N: ${GITHUB_REF_NAME}" >&2
+          if [[ ! "${GITHUB_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(\.[1-9][0-9]*|-(beta|rc)\.[0-9]+)?$ ]]; then
+            echo "Release tag must match vMAJOR.MINOR.PATCH with an optional .REVISION, -beta.N or -rc.N: ${GITHUB_REF_NAME}" >&2
             exit 1
           fi
 

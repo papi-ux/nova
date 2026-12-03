@@ -19,10 +19,10 @@ from stable_release_notes import findings
 
 # Prereleases select the base version's dated section; RCs also label their body.
 VERSION_TAG = re.compile(
-    r"^v(?P<version>[0-9]+(?:\.[0-9]+){2})(?:-(?P<channel>(?P<kind>beta|rc)\.[0-9]+))?$"
+    r"^v[0-9]+(?:\.[0-9]+){2}(?:\.[1-9][0-9]*|-(?P<kind>beta|rc)\.[0-9]+)?$"
 )
 RELEASE_HEADING = re.compile(
-    r"^## (?P<version>[0-9]+(?:\.[0-9]+){2}) - (?P<date>[0-9]{4}-[0-9]{2}-[0-9]{2})$",
+    r"^## (?P<version>[0-9]+(?:\.[0-9]+){2}(?:\.[1-9][0-9]*)?) - (?P<date>[0-9]{4}-[0-9]{2}-[0-9]{2})$",
     re.MULTILINE,
 )
 
@@ -63,10 +63,10 @@ def extract_release_notes(changelog: str, tag: str) -> str:
     if not tag_match:
         raise ValueError(
             "release tag must be vMAJOR.MINOR.PATCH with an optional "
-            f"-beta.N or -rc.N, got: {tag}"
+            f".REVISION, -beta.N or -rc.N, got: {tag}"
         )
 
-    version = tag_match.group("version")
+    version = tag[1:].partition("-")[0]
     matches = [
         match for match in RELEASE_HEADING.finditer(changelog)
         if match.group("version") == version
@@ -83,7 +83,7 @@ def extract_release_notes(changelog: str, tag: str) -> str:
     if not body:
         raise ValueError(f"release notes for {tag} are empty")
 
-    if tag_match.group("channel") is None:
+    if tag_match.group("kind") is None:
         refused = findings(body)
         if refused:
             details = "; ".join(
@@ -100,7 +100,7 @@ def extract_release_notes(changelog: str, tag: str) -> str:
 def main(argv: list[str]) -> int:
     if len(argv) not in (2, 3):
         print(
-            "usage: extract_release_notes.py vMAJOR.MINOR.PATCH[-beta.N|-rc.N] [CHANGELOG.md]",
+            "usage: extract_release_notes.py vMAJOR.MINOR.PATCH[.REVISION|-beta.N|-rc.N] [CHANGELOG.md]",
             file=sys.stderr,
         )
         return 2

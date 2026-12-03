@@ -23,6 +23,10 @@ CHANGELOG = """# Changelog
 
 Pending.
 
+## 1.3.7.1 - 2026-08-20
+
+Maintenance release.
+
 ## 1.3.7 - 2026-08-19
 
 Curated summary.
@@ -48,6 +52,15 @@ class ExtractReleaseNotesTest(unittest.TestCase):
                 extract_release_notes(CHANGELOG, tag),
                 "Curated summary.\n\n- Exact release fact.\n",
             )
+
+    def test_maintenance_release_uses_its_own_stable_notes(self) -> None:
+        self.assertEqual(extract_release_notes(CHANGELOG, "v1.3.7.1"), "Maintenance release.\n")
+        for tag in ("v1.3.7.0", "v1.3.7.01", "v1.3.7.1.2", "v1.3.7.1-beta.1", "v1.3.7.1-rc.1"):
+            with self.subTest(tag=tag), self.assertRaisesRegex(ValueError, "vMAJOR.MINOR.PATCH"):
+                extract_release_notes(CHANGELOG, tag)
+        stale = CHANGELOG.replace("Maintenance release.", "Until 1.3.7.1 ships, use the beta.")
+        with self.assertRaisesRegex(ValueError, "stable release notes"):
+            extract_release_notes(stale, "v1.3.7.1")
 
     def test_rejects_a_malformed_channel_suffix(self) -> None:
         for tag in ("v1.3.7-beta", "v1.3.7-alpha.1", "v1.3.7-beta.1.2", "v1.3.7beta.1"):
@@ -191,7 +204,7 @@ gh() {
   else return 99; fi
 }
 '''
-        for tag in ("v1.3.7", "v1.3.7-rc.1"):
+        for tag in ("v1.3.7", "v1.3.7.1", "v1.3.7-rc.1"):
             for existing in (False, True):
                 with self.subTest(tag=tag, existing=existing), tempfile.TemporaryDirectory() as directory:
                     tmp = Path(directory)

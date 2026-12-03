@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-VERSION = r"v?\d+\.\d+\.\d+"
+VERSION = r"v?\d+\.\d+\.\d+(?:\.[1-9]\d*)?"
 SUBJECT = rf"(?:nova(?:\s+{VERSION})?|{VERSION}|(?:the|this)\s+release)"
 
 REFUSED = tuple(
