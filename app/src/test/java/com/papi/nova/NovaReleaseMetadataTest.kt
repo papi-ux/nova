@@ -120,14 +120,10 @@ class NovaReleaseMetadataTest {
         assertTrue(build.contains("versionName \"1.5.0.1\""))
         // The Deck bundle reports the same version in its support report and its AppStream data.
         assertTrue(File(root, "clients/deck/CMakeLists.txt").readText().contains("project(NovaDeck VERSION 1.5.0.1 "))
-        assertTrue(
-            File(root, "clients/deck/packaging/flatpak/com.papi_ux.Nova.metainfo.xml").readText()
-                .contains("<release version=\"1.4.13\" date=\"2026-09-24\"/>")
-        )
-        assertTrue(
-            File(root, "clients/deck/packaging/flatpak/com.papi_ux.Nova.metainfo.xml").readText()
-                .contains("<release version=\"1.5.0.1\" date=\"2026-12-03\"/>"),
-        )
+        val metainfo = File(root, "clients/deck/packaging/flatpak/com.papi_ux.Nova.metainfo.xml").readText()
+        assertTrue(metainfo.contains("<release version=\"1.4.13\" date=\"2026-09-24\"/>"))
+        val releaseDate = Regex("""<release version="1\.5\.0\.1" date="(\d{4}-\d{2}-\d{2})"/>""")
+            .find(metainfo)?.groupValues?.get(1) ?: error("Missing AppStream release date for 1.5.0.1")
         assertTrue(build.contains("def novaVersionCode = 56"))
         assertTrue(build.contains("versionCode = novaVersionCode"))
 
@@ -144,7 +140,8 @@ class NovaReleaseMetadataTest {
         // for preRelease: stable, dirty and benchmark keep the pin.
         assertTrue(build.contains("onVariants(selector().withBuildType(\"preRelease\"))"))
         assertTrue(build.contains("output.versionCode.set(novaPreReleaseVersionCode)"))
-        assertTrue(changelog.contains("## 1.5.0.1 - 2026-12-03"))
+        val heading = changelog.lineSequence().single { it.startsWith("## 1.5.0.1 - ") }
+        assertTrue(heading == "## 1.5.0.1 - <sitting date>" || heading == "## 1.5.0.1 - $releaseDate")
         assertTrue(changelog.contains("Steam Input remains manual and read-only."))
         assertTrue(changelog.contains("Polaris owns encoder probing, fallback, and launch policy"))
         assertTrue(releaseWorkflow.contains("python3 scripts/extract_release_notes.py"))

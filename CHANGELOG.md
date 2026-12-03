@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-## 1.5.0.1 - 2026-12-03
+## 1.5.0.1 - <sitting date>
 
-Nova 1.5.0.1 accompanies Polaris 1.5.0.1. Nova works the same as in 1.5.0.
+Nova 1.5.0.1 ships alongside Polaris 1.5.0.1 so both apps stay on the same version. Nova works the same as 1.5.0, and the Android app now includes PyroWave's licence notice.
 
 ## 1.5.0 - 2026-11-19
 

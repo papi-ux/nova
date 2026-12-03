@@ -419,8 +419,10 @@ jobs:
 
           if [ "${#signed_apks[@]}" -gt 0 ]; then
             apk_files=("${signed_apks[@]}")
+            apk_suffix=.apk
           else
             apk_files=("${APK_DIR}"/*"${NOVA_APK_VARIANT}"-unsigned.apk)
+            apk_suffix=-unsigned.apk
           fi
 
           if [ "${#apk_files[@]}" -eq 0 ]; then
@@ -454,6 +456,14 @@ jobs:
             fi
 
             cp "$apk" "${APK_ASSET_DIR}/${asset_name}"
+          done
+
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            apk="${APK_ASSET_DIR}/${NOVA_ASSET_PREFIX}-${abi}${apk_suffix}"
+            if ! unzip -p "$apk" assets/licenses/NOTICE-PyroWave.txt | cmp - app/src/main/jni/pyrowave-core/LICENSE; then
+              echo "Missing or incorrect PyroWave notice in $apk" >&2
+              exit 1
+            fi
           done
 
           echo "APK_ASSET_DIR=${APK_ASSET_DIR}" >> "$GITHUB_ENV"
